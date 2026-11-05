@@ -5,23 +5,22 @@ from pathlib import Path
 from typing import Annotated, Optional
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response
-from fastapi.responses import FileResponse
-from sqlmodel import Session, delete, func, select
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
+from sqlmodel import Session, func, select, update
 
+from app import rag
 from app.db import get_session, init_db
 from app.models import (
     AskRequest,
     AskResponse,
     Entry,
-    EntryChunk,
-    EntryCreate,
+    EntryBase,
     EntryList,
     EntryRead,
     EntryUpdate,
     utc_now,
 )
-from app.rag import AI, AIUnavailable, answer_question, get_ai, index_entry, index_pending
 
 logger = logging.getLogger("journal")
 
@@ -33,45 +32,48 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Journal", lifespan=lifespan)
-
 SessionDep = Annotated[Session, Depends(get_session)]
-AIDep = Annotated[AI, Depends(get_ai)]
 
 
-INDEX_HTML = Path(__file__).parent / "static" / "index.html"
+@app.exception_handler(rag.AIUnavailable)
+def ai_unavailable(request: Request, exc: rag.AIUnavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": f"Local model unavailable: {exc}"})
 
 
 @app.get("/", include_in_schema=False)
 def web_ui() -> FileResponse:
-    return FileResponse(INDEX_HTML)
+    return FileResponse(Path(__file__).parent / "static" / "index.html")
 
 
-def _get_or_404(session: Session, entry_uuid: UUID) -> Entry:
+# ---------- helpers ----------
+
+def get_or_404(session: Session, entry_uuid: UUID) -> Entry:
     entry = session.get(Entry, entry_uuid)
     if entry is None:
         raise HTTPException(status_code=404, detail="Entry not found")
     return entry
 
 
-def _try_index(session: Session, ai: AI, entry: Entry) -> None:
-    """Saving an entry must never fail because Ollama is down; the entry stays
-    unindexed and /ask (or /reindex) picks it up later."""
-    try:
-        index_entry(session, ai, entry)
-    except AIUnavailable as e:
-        logger.warning("Entry %s saved but not indexed: %s", entry.uuid, e)
-        session.rollback()
-
-
-@app.post("/entries", response_model=EntryRead, status_code=201)
-def create_entry(entry_in: EntryCreate, session: SessionDep, ai: AIDep) -> Entry:
-    entry = Entry.model_validate(entry_in)
+def save_and_index(session: Session, entry: Entry) -> Entry:
+    """Save first, then embed. If Ollama is down the entry is still saved;
+    /ask embeds it later."""
+    entry.embedding = None
+    entry.indexed_at = None
     session.add(entry)
     session.commit()
-    session.refresh(entry)
-    _try_index(session, ai, entry)
+    try:
+        rag.index(session, entry)
+    except rag.AIUnavailable as e:
+        logger.warning("Entry %s saved but not indexed: %s", entry.uuid, e)
     session.refresh(entry)
     return entry
+
+
+# ---------- CRUD ----------
+
+@app.post("/entries", response_model=EntryRead, status_code=201)
+def create_entry(entry_in: EntryBase, session: SessionDep) -> Entry:
+    return save_and_index(session, Entry.model_validate(entry_in))
 
 
 @app.get("/entries", response_model=EntryList)
@@ -89,64 +91,48 @@ def list_entries(
     if to_date:
         stmt = stmt.where(Entry.entry_date <= to_date)
     if q:
-        pattern = f"%{q}%"
-        stmt = stmt.where(Entry.body.ilike(pattern) | Entry.title.ilike(pattern))
+        stmt = stmt.where(Entry.body.ilike(f"%{q}%") | Entry.title.ilike(f"%{q}%"))
 
     total = session.exec(select(func.count()).select_from(stmt.subquery())).one()
     items = session.exec(
-        stmt.order_by(Entry.entry_date.desc(), Entry.created_at.desc())
-        .offset(offset)
-        .limit(limit)
+        stmt.order_by(Entry.entry_date.desc(), Entry.created_at.desc()).offset(offset).limit(limit)
     ).all()
     return EntryList(items=items, total=total, offset=offset, limit=limit)
 
 
 @app.get("/entries/{entry_uuid}", response_model=EntryRead)
 def get_entry(entry_uuid: UUID, session: SessionDep) -> Entry:
-    return _get_or_404(session, entry_uuid)
+    return get_or_404(session, entry_uuid)
 
 
 @app.patch("/entries/{entry_uuid}", response_model=EntryRead)
-def update_entry(
-    entry_uuid: UUID, entry_in: EntryUpdate, session: SessionDep, ai: AIDep
-) -> Entry:
-    entry = _get_or_404(session, entry_uuid)
+def update_entry(entry_uuid: UUID, entry_in: EntryUpdate, session: SessionDep) -> Entry:
+    entry = get_or_404(session, entry_uuid)
     changes = entry_in.model_dump(exclude_unset=True)
-    if changes.get("body", "") is None or changes.get("entry_date", "") is None:
-        raise HTTPException(status_code=422, detail="body and entry_date cannot be null")
+    for field in ("body", "entry_date"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be null")
     entry.sqlmodel_update(changes)
     entry.updated_at = utc_now()
-    entry.indexed_at = None  # title/date/body are all part of the embedded text
-    session.add(entry)
-    session.commit()
-    session.refresh(entry)
-    _try_index(session, ai, entry)
-    session.refresh(entry)
-    return entry
+    return save_and_index(session, entry)
 
 
 @app.delete("/entries/{entry_uuid}", status_code=204)
-def delete_entry(entry_uuid: UUID, session: SessionDep) -> Response:
-    entry = _get_or_404(session, entry_uuid)
-    session.exec(delete(EntryChunk).where(EntryChunk.entry_uuid == entry_uuid))
-    session.delete(entry)
+def delete_entry(entry_uuid: UUID, session: SessionDep) -> None:
+    session.delete(get_or_404(session, entry_uuid))
     session.commit()
-    return Response(status_code=204)
 
+
+# ---------- RAG ----------
 
 @app.post("/ask", response_model=AskResponse)
-def ask(request: AskRequest, session: SessionDep, ai: AIDep) -> AskResponse:
-    try:
-        return answer_question(
-            session, ai, request.question, request.top_k, request.from_date, request.to_date
-        )
-    except AIUnavailable as e:
-        raise HTTPException(status_code=503, detail=f"Local model unavailable: {e}")
+def ask(request: AskRequest, session: SessionDep) -> AskResponse:
+    return rag.ask(session, request.question, request.top_k, request.from_date, request.to_date)
 
 
 @app.post("/reindex")
-def reindex(session: SessionDep, ai: AIDep) -> dict:
-    try:
-        return {"indexed": index_pending(session, ai)}
-    except AIUnavailable as e:
-        raise HTTPException(status_code=503, detail=f"Local model unavailable: {e}")
+def reindex(session: SessionDep) -> dict:
+    """Re-embed every entry, e.g. after changing JOURNAL_EMBED_MODEL."""
+    session.exec(update(Entry).values(embedding=None, indexed_at=None))
+    session.commit()
+    return {"indexed": rag.index_missing(session)}

@@ -1,6 +1,3 @@
-from app.rag import chunk_text
-
-
 def ask(client, question, **kw):
     r = client.post("/ask", json={"question": question, **kw})
     assert r.status_code == 200, r.text
@@ -34,6 +31,13 @@ def test_prompt_has_dates_and_numbered_excerpts(client, make, ai):
     assert '<excerpt n="1" date="2026-08-15" title="Trip">' in ai.last_user_prompt
 
 
+def test_excerpts_are_in_date_order(client, make, ai):
+    make(body="tennis final", entry_date="2026-09-01")
+    make(body="tennis first lesson", entry_date="2026-01-01")
+    ask(client, "tennis")
+    assert ai.last_user_prompt.index("2026-01-01") < ai.last_user_prompt.index("2026-09-01")
+
+
 def test_entry_saved_even_when_ai_down_then_indexed_on_ask(client, make, ai):
     ai.down = True
     entry = make(body="Swimming at the lake")
@@ -61,8 +65,15 @@ def test_delete_removes_from_search(client, make):
     assert uuids == {keep["uuid"]}
 
 
-def test_chunking_splits_long_entries_and_keeps_short_ones_whole():
-    assert chunk_text("one para") == ["one para"]
-    long = "\n\n".join(["Sentence number %d is here." % i * 20 for i in range(5)])
-    chunks = chunk_text(long, max_chars=600)
-    assert len(chunks) > 1 and all(len(c) <= 600 for c in chunks)
+def test_reindex_reembeds_everything(client, make):
+    make(body="one")
+    make(body="two")
+    assert client.post("/reindex").json() == {"indexed": 2}
+
+
+def test_citation_formats(client, make, ai):
+    for i in range(4):
+        make(body=f"walk number {i}", entry_date=f"2026-10-0{i + 1}")
+    ai.reply = "First [1, 3]. Then [4][2]. Not a citation: [note]."
+    cited = {s["n"] for s in ask(client, "walk")["sources"] if s["cited"]}
+    assert cited == {1, 2, 3, 4}

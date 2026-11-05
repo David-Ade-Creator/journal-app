@@ -17,36 +17,31 @@ pip install -r requirements.txt
 ## Use it
 
 ```bash
-uvicorn app.main:app              # keep running; API docs at http://127.0.0.1:8000/docs
-
-# in another terminal
-python scripts/journal.py write --title "Long walk"           # opens $EDITOR
-echo "Slept badly again." | python scripts/journal.py write   # or pipe text in
-python scripts/journal.py write --date 2026-10-31 --title "Halloween"
-python scripts/journal.py list
-python scripts/journal.py ask "how has my sleep been lately?"
-python scripts/journal.py ask "what was I stressed about?" --from 2026-09-01
+uvicorn app.main:app              # then open http://127.0.0.1:8000  (API docs at /docs)
 ```
 
 ## Test
 
 ```bash
-pytest                            # fast unit tests, fake AI, no Ollama needed
-python scripts/e2e_test.py        # real server + real Ollama, throwaway DB (~1-2 min)
+pytest                            # fast, fake Ollama
+python scripts/e2e_test.py        # real server + real Ollama, throwaway DB (~1 min)
 ```
 
-## How the RAG works
+## How it works
 
-| Step | Where | What happens |
-|---|---|---|
-| Index | `POST/PATCH /entries` → `rag.index_entry` | Body is split into ~1200-char chunks; each chunk (with its date and title) is embedded by `nomic-embed-text` and stored in `entrychunk` |
-| Retrieve | `/ask` → `rag.search` | Question is embedded; cosine similarity against every chunk (optionally limited by date); top 8 kept |
-| Augment | `rag.answer_question` | Chunks go into the prompt as `<excerpt n="1" date="...">`, in date order |
-| Generate | `OllamaAI.chat` | `llama3.1:8b` answers from the excerpts only, citing `[n]` |
-| Cite | `rag.answer_question` | `[n]` mapped back to entry UUIDs/dates → `sources` (with `cited: true`) |
+| File | What's in it |
+|---|---|
+| `app/models.py` | The one table (`Entry`, including its `embedding`) and the API's request/response shapes |
+| `app/main.py` | HTTP endpoints: CRUD on `/entries`, `/ask`, `/reindex`, and the web page at `/` |
+| `app/rag.py` | `ollama()` / `embed()` / `chat()`, then `index()` (save side) and `ask()` (question side) |
+| `app/static/index.html` | The web page |
 
-If Ollama is down when you write, the entry is still saved (`indexed_at: null`) and gets
-embedded the next time you `/ask` or `POST /reindex`.
+**Saving** an entry stores it, then embeds `date + title + body` into one vector on the same row.
+If Ollama is down the entry is still saved (`indexed_at: null`) and is embedded on the next `/ask`.
+
+**Asking** embeds the question, scores every entry by cosine similarity, takes the best `top_k`
+(default 8), puts them in the prompt as numbered `<excerpt>`s in date order, and asks the model to
+answer only from them and cite `[n]`. Citations are mapped back to entries as `sources`.
 
 ## Settings (env vars)
 
@@ -54,6 +49,5 @@ embedded the next time you `/ask` or `POST /reindex`.
 |---|---|
 | `JOURNAL_DATABASE_URL` | `sqlite:///./journal.db` |
 | `OLLAMA_URL` | `http://localhost:11434` |
-| `JOURNAL_EMBED_MODEL` | `nomic-embed-text` (changing it re-embeds everything on next `/ask`) |
-| `JOURNAL_CHAT_MODEL` | `llama3.1:8b` (with 64 GB RAM, `qwen2.5:14b` gives better answers) |
-| `JOURNAL_API` (CLI only) | `http://127.0.0.1:8000` |
+| `JOURNAL_EMBED_MODEL` | `nomic-embed-text` (after changing it, `POST /reindex`) |
+| `JOURNAL_CHAT_MODEL` | `llama3.1:8b` (`qwen2.5:14b` gives better answers if you have the RAM) |
