@@ -7,13 +7,14 @@ from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
-from sqlmodel import Session, func, select, update
+from sqlmodel import Session, delete, func, select, update
 
 from app import rag
 from app.db import get_session, init_db
 from app.models import (
     AskRequest,
     AskResponse,
+    Chunk,
     Entry,
     EntryBase,
     EntryList,
@@ -56,8 +57,9 @@ def get_or_404(session: Session, entry_uuid: UUID) -> Entry:
 
 def save_and_index(session: Session, entry: Entry) -> Entry:
     """Save first, then embed. If Ollama is down the entry is still saved;
-    /ask embeds it later."""
-    entry.embedding = None
+    /ask embeds it later. Old chunks go immediately, so outdated text is never
+    searchable."""
+    session.exec(delete(Chunk).where(Chunk.entry_uuid == entry.uuid))
     entry.indexed_at = None
     session.add(entry)
     session.commit()
@@ -119,7 +121,9 @@ def update_entry(entry_uuid: UUID, entry_in: EntryUpdate, session: SessionDep) -
 
 @app.delete("/entries/{entry_uuid}", status_code=204)
 def delete_entry(entry_uuid: UUID, session: SessionDep) -> None:
-    session.delete(get_or_404(session, entry_uuid))
+    entry = get_or_404(session, entry_uuid)
+    session.exec(delete(Chunk).where(Chunk.entry_uuid == entry_uuid))
+    session.delete(entry)
     session.commit()
 
 
@@ -133,6 +137,7 @@ def ask(request: AskRequest, session: SessionDep) -> AskResponse:
 @app.post("/reindex")
 def reindex(session: SessionDep) -> dict:
     """Re-embed every entry, e.g. after changing JOURNAL_EMBED_MODEL."""
-    session.exec(update(Entry).values(embedding=None, indexed_at=None))
+    session.exec(delete(Chunk))
+    session.exec(update(Entry).values(indexed_at=None))
     session.commit()
     return {"indexed": rag.index_missing(session)}

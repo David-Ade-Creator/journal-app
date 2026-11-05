@@ -23,10 +23,19 @@ class Entry(EntryBase, table=True):
     uuid: UUID = Field(default_factory=uuid4, primary_key=True)
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
-    # RAG: the entry's embedding (float32 vector as bytes). None = not embedded
-    # yet (new/edited while Ollama was down) — /ask fills these in first.
-    embedding: Optional[bytes] = None
-    indexed_at: Optional[datetime] = None  # when `embedding` was last computed
+    # When this entry's chunks were last embedded. None = not searchable yet
+    # (new/edited while Ollama was down); /ask embeds these first.
+    indexed_at: Optional[datetime] = None
+
+
+class Chunk(SQLModel, table=True):
+    """A piece of an entry plus its embedding. Short entries are one chunk."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    entry_uuid: UUID = Field(foreign_key="entry.uuid", index=True)
+    position: int  # 0 = first chunk of the entry
+    text: str
+    embedding: bytes  # float32 vector as bytes
 
 
 # ---------- API shapes ----------

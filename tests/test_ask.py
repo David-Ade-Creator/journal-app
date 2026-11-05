@@ -77,3 +77,46 @@ def test_citation_formats(client, make, ai):
     ai.reply = "First [1, 3]. Then [4][2]. Not a citation: [note]."
     cited = {s["n"] for s in ask(client, "walk")["sources"] if s["cited"]}
     assert cited == {1, 2, 3, 4}
+
+
+# ---------- chunking ----------
+
+from app.rag import chunk_text  # noqa: E402
+
+
+def test_short_entry_is_one_chunk():
+    assert chunk_text("Went for a walk.\n\nThen made tea.") == ["Went for a walk.\n\nThen made tea."]
+
+
+def test_long_entry_is_packed_into_chunks_under_the_limit():
+    paragraphs = [f"Paragraph {i}. " + "word " * 100 for i in range(6)]  # ~515 chars each
+    chunks = chunk_text("\n\n".join(paragraphs), max_chars=1200)
+    assert len(chunks) == 3  # two paragraphs fit per chunk
+    assert all(len(c) <= 1200 for c in chunks)
+    assert chunks[0].startswith("Paragraph 0") and "Paragraph 1" in chunks[0]
+
+
+def test_huge_paragraph_is_split_at_sentence_ends():
+    chunks = chunk_text("This is one sentence. " * 100, max_chars=500)
+    assert len(chunks) > 1
+    assert all(len(c) <= 500 and c.endswith(".") for c in chunks)
+
+
+def test_question_matches_the_right_chunk_of_a_long_entry(client, make):
+    work = "Work meeting about the launch deadline and manager feedback. " * 9
+    running = "Running intervals at the track, legs tired but pace improving. " * 9
+    family = "Mom called about her knee surgery date at the hospital. " * 9
+    make(body="\n\n".join([work, running, family]))
+
+    res = ask(client, "mom knee surgery hospital", top_k=1)
+    assert "knee surgery" in res["sources"][0]["excerpt"]
+    assert "Work meeting" not in res["sources"][0]["excerpt"]
+
+
+def test_editing_while_ai_down_never_leaves_old_text_searchable(client, make, ai):
+    entry = make(body="Studied guitar chords")
+    ai.down = True
+    client.patch(f"/entries/{entry['uuid']}", json={"body": "Practiced piano scales"})
+    ai.down = False
+    excerpts = [s["excerpt"] for s in ask(client, "guitar chords")["sources"]]
+    assert excerpts == ["Practiced piano scales"]

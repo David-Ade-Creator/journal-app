@@ -1,22 +1,23 @@
 """RAG over your journal, fully local via Ollama.
 
-Save:  entry text  -> embed() -> vector stored on the entry
-Ask:   question    -> embed() -> most similar entries -> prompt -> chat() -> answer + [n] citations
+Save:  entry -> chunk_text() -> embed() each chunk -> Chunk rows
+Ask:   question -> embed() -> most similar chunks -> prompt -> chat() -> answer + [n] citations
 """
 
 import os
 import re
-from datetime import date, datetime
+from datetime import date
 
 import httpx
 import numpy as np
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
-from app.models import AskResponse, AskSource, Entry, utc_now
+from app.models import AskResponse, AskSource, Chunk, Entry, utc_now
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 EMBED_MODEL = os.getenv("JOURNAL_EMBED_MODEL", "nomic-embed-text")
 CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "llama3.1:8b")
+MAX_CHUNK_CHARS = 1200
 
 
 class AIUnavailable(Exception):
@@ -58,18 +59,44 @@ def chat(system: str, user: str) -> str:
 
 # ---------- phase 1: indexing ----------
 
+def chunk_text(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
+    """Split into paragraphs (blank lines), then pack neighbouring paragraphs
+    together up to max_chars. A paragraph that's too long on its own is split
+    at sentence ends. Most journal entries come out as a single chunk."""
+    pieces = []
+    for para in re.split(r"\n\s*\n", text.strip()):
+        if len(para) <= max_chars:
+            pieces.append(para)
+        else:
+            pieces += re.split(r"(?<=[.!?])\s+", para)
+
+    chunks: list[str] = []
+    for piece in pieces:
+        if chunks and len(chunks[-1]) + len(piece) + 2 <= max_chars:
+            chunks[-1] += "\n\n" + piece
+        else:
+            chunks.append(piece)
+    return chunks
+
+
 def index(session: Session, entry: Entry) -> None:
-    """Embed one entry. Date + title are included so they're searchable too."""
+    """Embed an entry's chunks. Date + title go in front of every chunk so a
+    chunk from the middle of an entry still knows which day it's from."""
     header = entry.entry_date.isoformat() + (f" — {entry.title}" if entry.title else "")
-    entry.embedding = embed(f"{header}\n{entry.body}", "search_document").tobytes()
+    chunks = chunk_text(entry.body)
+    vectors = [embed(f"{header}\n{c}", "search_document") for c in chunks]  # before touching the DB
+
+    session.exec(delete(Chunk).where(Chunk.entry_uuid == entry.uuid))
+    for position, (text, vector) in enumerate(zip(chunks, vectors)):
+        session.add(Chunk(entry_uuid=entry.uuid, position=position, text=text, embedding=vector.tobytes()))
     entry.indexed_at = utc_now()
     session.add(entry)
     session.commit()
 
 
 def index_missing(session: Session) -> int:
-    """Embed every entry that doesn't have an embedding yet."""
-    missing = session.exec(select(Entry).where(Entry.embedding == None)).all()  # noqa: E711
+    """Embed every entry that isn't indexed yet."""
+    missing = session.exec(select(Entry).where(Entry.indexed_at == None)).all()  # noqa: E711
     for entry in missing:
         index(session, entry)
     return len(missing)
@@ -104,49 +131,48 @@ def ask(
 ) -> AskResponse:
     index_missing(session)
 
-    # 1. Retrieve: score every entry against the question, keep the best top_k.
-    stmt = select(Entry).where(Entry.embedding != None)  # noqa: E711
+    # 1. Retrieve: score every chunk against the question, keep the best top_k.
+    stmt = select(Chunk, Entry).join(Entry)
     if from_date:
         stmt = stmt.where(Entry.entry_date >= from_date)
     if to_date:
         stmt = stmt.where(Entry.entry_date <= to_date)
-    entries = session.exec(stmt).all()
-    if not entries:
+    rows = session.exec(stmt).all()  # [(chunk, entry), ...]
+    if not rows:
         return AskResponse(answer="There are no journal entries to search yet.", sources=[])
 
-    vectors = np.stack([np.frombuffer(e.embedding, dtype=np.float32) for e in entries])
+    vectors = np.stack([np.frombuffer(chunk.embedding, dtype=np.float32) for chunk, _ in rows])
     query = embed(question, "search_query")
     scores = vectors @ query / (np.linalg.norm(vectors, axis=1) * np.linalg.norm(query) + 1e-9)
     best = np.argsort(scores)[::-1][:top_k]
     # Hand them to the model in date order: much easier to reason about time.
-    best = sorted(best, key=lambda i: entries[i].entry_date)
+    best = sorted(best, key=lambda i: (rows[i][1].entry_date, rows[i][0].position))
 
-    # 2. Augment: number the entries so the model can cite them.
-    excerpts = "\n\n".join(
-        f'<excerpt n="{n}" date="{entries[i].entry_date}"'
-        + (f' title="{entries[i].title}"' if entries[i].title else "")
-        + f">\n{entries[i].body}\n</excerpt>"
-        for n, i in enumerate(best, start=1)
-    )
+    # 2. Augment: number the chunks so the model can cite them.
+    excerpts = []
+    for n, i in enumerate(best, start=1):
+        chunk, entry = rows[i]
+        title = f' title="{entry.title}"' if entry.title else ""
+        excerpts.append(f'<excerpt n="{n}" date="{entry.entry_date}"{title}>\n{chunk.text}\n</excerpt>')
 
     # 3. Generate.
     answer = chat(
         SYSTEM_PROMPT.format(today=date.today().isoformat()),
-        f"<journal>\n{excerpts}\n</journal>\n\nQuestion: {question}",
+        "<journal>\n" + "\n\n".join(excerpts) + f"\n</journal>\n\nQuestion: {question}",
     )
 
     # 4. Map the citations back to entries. Models write [1], [1][5] or [1, 5].
     cited = {int(n) for group in re.findall(r"\[([\d,\s]+)\]", answer) for n in re.findall(r"\d+", group)}
-    sources = [
-        AskSource(
+    sources = []
+    for n, i in enumerate(best, start=1):
+        chunk, entry = rows[i]
+        sources.append(AskSource(
             n=n,
-            entry_uuid=entries[i].uuid,
-            entry_date=entries[i].entry_date,
-            title=entries[i].title,
-            excerpt=entries[i].body[:300],
+            entry_uuid=entry.uuid,
+            entry_date=entry.entry_date,
+            title=entry.title,
+            excerpt=chunk.text[:300],
             score=round(float(scores[i]), 3),
             cited=n in cited,
-        )
-        for n, i in enumerate(best, start=1)
-    ]
+        ))
     return AskResponse(answer=answer, sources=sources)

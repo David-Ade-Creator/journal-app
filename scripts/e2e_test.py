@@ -27,6 +27,18 @@ ENTRIES = [
     ("run2", "2026-06-20", "10k!", "Ran my first 10k without stopping, 58 minutes. Three months ago I couldn't do 2km."),
     ("garden", "2026-07-04", None, "Spent the afternoon in the garden. The tomatoes are finally ripening and the basil has gone wild."),
     ("sleep", "2026-08-11", None, "Started putting my phone in the kitchen at night. Sleeping much better, falling asleep in about 15 minutes instead of an hour."),
+    # Long, three unrelated topics -> several chunks. Only the dentist part should be used below.
+    ("long", "2026-05-20", "Busy Saturday", "\n\n".join([
+        "Spent the whole morning on the bathroom renovation. We finally pulled up the old lino and found the original floorboards underneath, which are in surprisingly good shape apart from one water-stained patch by the bath. "
+        "We argued for a while about whether to sand and varnish them or just tile over everything. I want to keep the boards because they have so much character, but tiling would be easier to keep clean. "
+        "In the end we agreed to get a quote from a carpenter before deciding anything.",
+        "In the afternoon I tried baking sourdough again with the starter Priya gave me last month. This time I let the dough prove overnight in the fridge and scored it properly with a razor blade before it went in. "
+        "The crust came out dark and crackly and the crumb was much more open than my last three attempts, which were dense bricks. "
+        "Next time I want to try adding some rye flour and maybe a handful of toasted seeds to the dough.",
+        "Had my dentist check-up at four. Dr Okafor said the filling on my lower left molar is cracked and needs replacing within the next couple of months, otherwise it could turn into a root canal. "
+        "She also told me I'm brushing too hard and recommended switching to a soft-bristled electric toothbrush. "
+        "I booked the filling appointment for the 9th of June and set a reminder so I don't forget.",
+    ])),
 ]
 
 failures: list[str] = []
@@ -116,13 +128,23 @@ def main() -> None:
                 cited = keys_for(res, uuid_to_key, cited_only=True)
                 check(bool(expected & cited), f"answer cites {sorted(expected)} (cited: {sorted(cited)})")
 
+            print("\nChunking: a long entry contributes only its relevant part")
+            res = ask(c, "What did the dentist say about my teeth?")
+            top = max(res["sources"], key=lambda s: s["score"])
+            check(uuid_to_key[top["entry_uuid"]] == "long", "best match is the long entry")
+            check("dentist" in top["excerpt"].lower() and "floorboards" not in top["excerpt"].lower(),
+                  "its excerpt is the dentist chunk, not the whole entry")
+            check("long" in keys_for(res, uuid_to_key, cited_only=True), "answer cites it")
+            check(any(w in res["answer"].lower() for w in ("filling", "toothbrush", "molar")), "answer uses the dentist details")
+
             print("\nDoesn't make things up")
             res = ask(c, "What happened on my trip to Japan?")
-            lowered = res["answer"].lower()
-            check(
-                any(p in lowered for p in ("couldn't find", "could not find", "no mention", "don't see", "not mention", "no entries", "nothing about", "doesn't mention", "no information")),
-                "says it couldn't find a Japan trip",
-            )
+            lowered = res["answer"].lower().replace("’", "'")
+            declines = ("couldn't find", "could not find", "didn't mention", "did not mention", "didn't write",
+                        "did not write", "no mention", "not mention", "don't see", "no entries", "nothing about",
+                        "no information", "no record")
+            check(any(p in lowered for p in declines), "says it couldn't find a Japan trip")
+            check(not keys_for(res, uuid_to_key, cited_only=True), "and cites no entries")
 
             print("\nDate filter")
             res = ask(c, "How was I feeling?", from_date="2026-07-01")
