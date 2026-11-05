@@ -120,3 +120,22 @@ def test_editing_while_ai_down_never_leaves_old_text_searchable(client, make, ai
     ai.down = False
     excerpts = [s["excerpt"] for s in ask(client, "guitar chords")["sources"]]
     assert excerpts == ["Practiced piano scales"]
+
+
+# ---------- vector maths ----------
+
+import numpy as np  # noqa: E402
+
+from app.rag import top_k_similar, unit  # noqa: E402
+
+
+def test_unit_scales_to_length_one():
+    assert np.isclose(np.linalg.norm(unit(np.array([3.0, 4.0]))), 1.0)
+    assert np.array_equal(unit(np.zeros(3)), np.zeros(3))  # no divide-by-zero
+
+
+def test_top_k_similar_returns_best_first():
+    stored = [unit(np.array(v, dtype=np.float32)).tobytes() for v in ([1, 0], [0, 1], [1, 1])]
+    hits = top_k_similar(unit(np.array([1, 0.1], dtype=np.float32)), stored, k=2)
+    assert [i for i, _ in hits] == [0, 2]          # [1,0] closest, then [1,1]; [0,1] dropped
+    assert hits[0][1] > hits[1][1] and np.isclose(hits[0][1], 0.995, atol=1e-3)

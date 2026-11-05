@@ -57,6 +57,24 @@ def chat(system: str, user: str) -> str:
     return data["message"]["content"].strip()
 
 
+# ---------- vector maths ----------
+
+def unit(v: np.ndarray) -> np.ndarray:
+    """Scale a vector to length 1. For length-1 vectors, cosine similarity is
+    just the dot product, so every stored vector and every question goes
+    through this."""
+    norm = np.linalg.norm(v)
+    return v / norm if norm else v
+
+
+def top_k_similar(query: np.ndarray, vectors: list[bytes], k: int) -> list[tuple[int, float]]:
+    """(index, score) of the k stored vectors most similar to `query`, best first."""
+    matrix = np.array([np.frombuffer(v, dtype=np.float32) for v in vectors])
+    scores = matrix @ query               # cosine similarity: everything is unit length
+    best = np.argsort(-scores)[:k]        # highest score first, keep k
+    return [(int(i), float(scores[i])) for i in best]
+
+
 # ---------- phase 1: indexing ----------
 
 def chunk_text(text: str, max_chars: int = MAX_CHUNK_CHARS) -> list[str]:
@@ -84,7 +102,7 @@ def index(session: Session, entry: Entry) -> None:
     chunk from the middle of an entry still knows which day it's from."""
     header = entry.entry_date.isoformat() + (f" — {entry.title}" if entry.title else "")
     chunks = chunk_text(entry.body)
-    vectors = [embed(f"{header}\n{c}", "search_document") for c in chunks]  # before touching the DB
+    vectors = [unit(embed(f"{header}\n{c}", "search_document")) for c in chunks]  # before touching the DB
 
     session.exec(delete(Chunk).where(Chunk.entry_uuid == entry.uuid))
     for position, (text, vector) in enumerate(zip(chunks, vectors)):
@@ -141,16 +159,14 @@ def ask(
     if not rows:
         return AskResponse(answer="There are no journal entries to search yet.", sources=[])
 
-    vectors = np.stack([np.frombuffer(chunk.embedding, dtype=np.float32) for chunk, _ in rows])
-    query = embed(question, "search_query")
-    scores = vectors @ query / (np.linalg.norm(vectors, axis=1) * np.linalg.norm(query) + 1e-9)
-    best = np.argsort(scores)[::-1][:top_k]
+    query = unit(embed(question, "search_query"))
+    hits = top_k_similar(query, [chunk.embedding for chunk, _ in rows], top_k)
     # Hand them to the model in date order: much easier to reason about time.
-    best = sorted(best, key=lambda i: (rows[i][1].entry_date, rows[i][0].position))
+    hits.sort(key=lambda hit: (rows[hit[0]][1].entry_date, rows[hit[0]][0].position))
 
     # 2. Augment: number the chunks so the model can cite them.
     excerpts = []
-    for n, i in enumerate(best, start=1):
+    for n, (i, _) in enumerate(hits, start=1):
         chunk, entry = rows[i]
         title = f' title="{entry.title}"' if entry.title else ""
         excerpts.append(f'<excerpt n="{n}" date="{entry.entry_date}"{title}>\n{chunk.text}\n</excerpt>')
@@ -164,7 +180,7 @@ def ask(
     # 4. Map the citations back to entries. Models write [1], [1][5] or [1, 5].
     cited = {int(n) for group in re.findall(r"\[([\d,\s]+)\]", answer) for n in re.findall(r"\d+", group)}
     sources = []
-    for n, i in enumerate(best, start=1):
+    for n, (i, score) in enumerate(hits, start=1):
         chunk, entry = rows[i]
         sources.append(AskSource(
             n=n,
@@ -172,7 +188,7 @@ def ask(
             entry_date=entry.entry_date,
             title=entry.title,
             excerpt=chunk.text[:300],
-            score=round(float(scores[i]), 3),
+            score=round(score, 3),
             cited=n in cited,
         ))
     return AskResponse(answer=answer, sources=sources)
