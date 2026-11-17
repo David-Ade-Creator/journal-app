@@ -27,6 +27,30 @@ pytest                            # fast, fake Ollama
 python scripts/e2e_test.py        # real server + real Ollama, throwaway DB (~1 min)
 ```
 
+## Eval
+
+```bash
+python -m evals.run               # retrieval: did the right entries come back? (~3 s)
+python -m evals.run --answers     # + answers graded by a judge model (~3 min)
+```
+
+Runs against a made-up person's year (`evals/journal.json`, 37 entries) and 26 questions with
+known answers (`evals/questions.json`): facts, dates, names, change-over-time, lists, a date-filtered
+one and three the journal can't answer. Results go to `evals/results/` and each run is compared with
+the previous one. Never touches `journal.db`.
+
+| Metric | Meaning |
+|---|---|
+| `recall@k` | share of the entries a question needs that are in the first k chunks |
+| `mrr` | 1 / rank of the first right entry, averaged (1.0 = always the top match) |
+| `correct` | share of the question's key points the answer covers (0 if it contradicts one) |
+| `faithful` | share of answers whose every claim the judge could quote from the excerpts |
+| `cites_expected` | answer cites at least one of the right entries |
+| `refuses_unanswerable` / `false_refusals` | says "not found" when it should / when it shouldn't |
+| `judge_agrees_*` | how often the judge matches hand grades in `evals/judge_checks.json`; if low, distrust `correct`/`faithful` |
+
+The judge defaults to the chat model; set `JOURNAL_JUDGE_MODEL` to a stronger one for scores you can trust more.
+
 ## How it works
 
 | File | What's in it |

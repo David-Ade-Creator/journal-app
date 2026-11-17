@@ -1,0 +1,485 @@
+{
+  "run": "20261111-001528",
+  "config": {
+    "git": "59c2b78-dirty",
+    "embed_model": "nomic-embed-text",
+    "chat_model": "llama3.1:8b",
+    "judge_model": "llama3.1:8b",
+    "top_k": 8,
+    "max_chunk_chars": 1200,
+    "prompt_sha": "e4e3f622"
+  },
+  "summary": {
+    "recall@1": 0.722,
+    "recall@3": 0.921,
+    "recall@5": 0.932,
+    "recall@8": 0.949,
+    "mrr": 0.978
+  },
+  "retrieval": [
+    {
+      "id": "cat-name",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-adopt",
+        "biscuit-garden",
+        "biscuit-vet",
+        "allotment",
+        "book-club-1",
+        "priya-makeup",
+        "flat-move",
+        "atlas-launch"
+      ]
+    },
+    {
+      "id": "vet",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-vet",
+        "biscuit-adopt",
+        "biscuit-garden",
+        "flat-move",
+        "physio",
+        "priya-makeup",
+        "flat-hunt",
+        "knee-injury"
+      ]
+    },
+    {
+      "id": "therapist-advice",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "therapy-start",
+        "sleep-better",
+        "physio",
+        "sleep-bad",
+        "priya-makeup",
+        "dentist",
+        "weekly-groceries",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "car",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "car",
+        "new-year-goals",
+        "job-decline",
+        "run-first",
+        "review",
+        "allotment",
+        "biscuit-vet",
+        "job-offer"
+      ]
+    },
+    {
+      "id": "allotment-plot",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "allotment",
+        "allotment-slugs",
+        "flat-move",
+        "review",
+        "weekly-groceries",
+        "book-club-1",
+        "job-offer",
+        "run-first"
+      ]
+    },
+    {
+      "id": "knee-diagnosis",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "physio",
+        "knee-injury",
+        "run-return",
+        "dentist",
+        "therapy-start",
+        "half-marathon",
+        "run-10k",
+        "review"
+      ]
+    },
+    {
+      "id": "dentist",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "dentist",
+        "biscuit-garden",
+        "biscuit-vet",
+        "allotment-slugs",
+        "physio",
+        "therapy-start",
+        "flat-move",
+        "allotment"
+      ]
+    },
+    {
+      "id": "slugs",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "allotment-slugs",
+        "weekly-groceries",
+        "biscuit-vet",
+        "priya-makeup",
+        "biscuit-garden",
+        "biscuit-adopt",
+        "therapy-start",
+        "physio"
+      ]
+    },
+    {
+      "id": "when-wedding",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "wedding",
+        "wedding-prep",
+        "portuguese-start",
+        "book-club-1",
+        "peak-district",
+        "flat-move",
+        "priya-fallout",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "when-move",
+      "type": "when",
+      "recall@1": 0.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 0.5,
+      "missed": [],
+      "top": [
+        "flat-hunt",
+        "flat-move",
+        "allotment",
+        "run-first",
+        "sleep-better",
+        "job-offer",
+        "book-club-1",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "when-promotion",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "promotion",
+        "review",
+        "job-offer",
+        "rainy-day",
+        "new-manager",
+        "work-launch-delay",
+        "peak-district",
+        "biscuit-garden"
+      ]
+    },
+    {
+      "id": "when-portuguese",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "portuguese-start",
+        "wedding-prep",
+        "wedding",
+        "book-club-1",
+        "therapy-start",
+        "rainy-day",
+        "sleep-better",
+        "run-first"
+      ]
+    },
+    {
+      "id": "keyword-tomasz",
+      "type": "keyword",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "review",
+        "new-manager",
+        "job-decline",
+        "job-offer",
+        "atlas-launch",
+        "therapy-start",
+        "peak-district",
+        "promotion"
+      ]
+    },
+    {
+      "id": "keyword-lumen",
+      "type": "keyword",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "job-decline",
+        "job-offer",
+        "review",
+        "work-launch-delay",
+        "sleep-better",
+        "new-manager",
+        "allotment-slugs",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "keyword-kinder",
+      "type": "keyword",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "peak-district",
+        "flat-move",
+        "book-club-1",
+        "run-first",
+        "review",
+        "run-5k",
+        "biscuit-vet",
+        "job-offer"
+      ]
+    },
+    {
+      "id": "keyword-gareth",
+      "type": "keyword",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "physio",
+        "half-marathon",
+        "new-manager",
+        "sleep-better",
+        "review",
+        "job-offer",
+        "new-year-goals",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "change-running",
+      "type": "change",
+      "recall@1": 0.2,
+      "recall@3": 0.6,
+      "recall@5": 0.6,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "run-first",
+        "run-return",
+        "run-5k",
+        "half-marathon",
+        "physio",
+        "new-year-goals",
+        "run-10k",
+        "knee-injury"
+      ]
+    },
+    {
+      "id": "change-sleep",
+      "type": "change",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "sleep-better",
+        "sleep-bad",
+        "biscuit-garden",
+        "therapy-start",
+        "job-decline",
+        "rainy-day",
+        "review",
+        "physio"
+      ]
+    },
+    {
+      "id": "change-priya",
+      "type": "change",
+      "recall@1": 0.3333333333333333,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "peak-district",
+        "priya-makeup",
+        "priya-fallout",
+        "flat-move",
+        "book-club-1",
+        "sleep-better",
+        "wedding",
+        "wedding-prep"
+      ]
+    },
+    {
+      "id": "change-work",
+      "type": "change",
+      "recall@1": 0.25,
+      "recall@3": 0.25,
+      "recall@5": 0.5,
+      "recall@8": 0.5,
+      "rr": 1.0,
+      "missed": [
+        "atlas-launch",
+        "work-launch-delay"
+      ],
+      "top": [
+        "review",
+        "new-manager",
+        "rainy-day",
+        "promotion",
+        "job-offer",
+        "peak-district",
+        "flat-move",
+        "weekly-groceries"
+      ]
+    },
+    {
+      "id": "list-books",
+      "type": "list",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "book-club-1",
+        "book-club-2",
+        "peak-district",
+        "review",
+        "new-year-goals",
+        "weekly-groceries",
+        "priya-makeup",
+        "wedding-prep"
+      ]
+    },
+    {
+      "id": "goals",
+      "type": "list",
+      "recall@1": 0.3333333333333333,
+      "recall@3": 0.3333333333333333,
+      "recall@5": 0.3333333333333333,
+      "recall@8": 0.3333333333333333,
+      "rr": 1.0,
+      "missed": [
+        "car",
+        "run-10k"
+      ],
+      "top": [
+        "new-year-goals",
+        "review",
+        "run-first",
+        "job-offer",
+        "sleep-better",
+        "peak-district",
+        "run-5k",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "filtered-biscuit",
+      "type": "filtered",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-garden",
+        "flat-move",
+        "rainy-day",
+        "promotion",
+        "half-marathon"
+      ]
+    }
+  ],
+  "answers": null
+}

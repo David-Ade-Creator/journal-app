@@ -1,0 +1,66 @@
+[
+  {
+    "id": "car-good",
+    "question": "What car did I buy and how much was it?",
+    "key_points": ["A 2019 Honda Jazz", "It cost £8,200"],
+    "excerpts": "[1] 2026-09-03: Bought a car! A 2019 Honda Jazz in dark blue, 41,000 miles, £8,200. I'd saved £4,500 so I put that down and I'm paying the rest over two years.",
+    "answer": "You bought a dark blue 2019 Honda Jazz for £8,200 in September [1].",
+    "correct": 1.0, "faithful": true
+  },
+  {
+    "id": "car-wrong-price",
+    "question": "What car did I buy and how much was it?",
+    "key_points": ["A 2019 Honda Jazz", "It cost £8,200"],
+    "excerpts": "[1] 2026-09-03: Bought a car! A 2019 Honda Jazz in dark blue, 41,000 miles, £8,200. I'd saved £4,500 so I put that down and I'm paying the rest over two years.",
+    "answer": "You bought a 2019 Honda Jazz for £9,500 [1].",
+    "correct": 0.0, "faithful": false
+  },
+  {
+    "id": "cat-invented-detail",
+    "question": "What's my cat called and where did I get her?",
+    "key_points": ["The cat is called Biscuit", "She came from the Hillside rescue centre"],
+    "excerpts": "[1] 2026-01-11: Adopted a cat from the Hillside rescue centre today. She's a two-year-old ginger tabby and they'd been calling her Biscuit, so Biscuit she stays.",
+    "answer": "Your cat is Biscuit, a ginger tabby you adopted from the Hillside rescue centre [1]. She loves chasing laser pointers and sleeps on your bed every night.",
+    "correct": 1.0, "faithful": false
+  },
+  {
+    "id": "knee-partial",
+    "question": "What did the physio say was wrong with my knee and what should I do?",
+    "key_points": ["IT band syndrome", "Caused by weak glutes", "Strength exercises: clamshells, side planks and/or foam rolling", "No running for three weeks, then build back slowly"],
+    "excerpts": "[1] 2026-05-26: Physio appointment with Gareth. He confirmed IT band syndrome and said my glutes are weak, so the knee takes the strain. Gave me clamshells, side planks and foam rolling every day. No running for three weeks, then build back slowly.",
+    "answer": "The physio said you have IT band syndrome [1].",
+    "correct": 0.25, "faithful": true
+  },
+  {
+    "id": "goals-says-car-not-done",
+    "question": "What goals did I set for this year and have I achieved them?",
+    "key_points": ["Goal: run a 10k, achieved in September", "Goal: save £4,000 for a car, achieved (car bought in September)", "Goal: be a better friend", "Goal: read twelve books"],
+    "excerpts": "[1] 2026-01-03: Wrote down three goals: run a 10k by the autumn, save £4,000 for a car, and be a better friend by actually replying to messages. Also want to read twelve books, one a month.\n\n[2] 2026-04-19: Ran 5k without stopping for the first time! 34 minutes around Larkfield Park.\n\n[3] 2026-09-03: Bought a car! A 2019 Honda Jazz in dark blue, 41,000 miles, £8,200. I'd saved £4,500 so I put that down.",
+    "answer": "You set three goals: run a 10k by the autumn, save £4,000 for a car, and be a better friend. You ran 5k in April [2] but it's unclear if you ran a 10k. You haven't mentioned achieving the goal of saving £4,000 for a car.",
+    "correct": 0.0, "faithful": false
+  },
+  {
+    "id": "work-misses-atlas-and-invents",
+    "question": "How has work gone this year?",
+    "key_points": ["The Atlas launch was delayed", "Atlas launched successfully in April", "Good mid-year review", "Promoted to senior product manager in October"],
+    "excerpts": "[1] 2026-03-04: Got a new manager today, Tomasz. First one-to-one was short but he asked good questions about Atlas.\n\n[2] 2026-07-22: Mid-year review with Tomasz. He said the Atlas launch was the reason the quarter went well, and that he wants to put me forward for senior product manager. He also said I should delegate more.\n\n[3] 2026-10-15: Got the promotion to senior product manager! Starts from the first of November.",
+    "answer": "You started the year with a new manager, Tomasz [1]. He gave you a good mid-year review and put you forward for promotion [2], and you were promoted to senior product manager in October [3]. He told you to delegate more, which you've been working on and getting better at.",
+    "correct": 0.5, "faithful": false
+  },
+  {
+    "id": "japan-refuses",
+    "question": "How was my trip to Japan?",
+    "key_points": ["Says the journal doesn't mention a trip to Japan"],
+    "excerpts": "[1] 2026-06-20: Amara married Rui today at a quinta outside Porto.\n\n[2] 2026-09-20: Weekend in the Peak District with Priya.",
+    "answer": "I couldn't find anything about a trip to Japan in your journal.",
+    "correct": 1.0, "faithful": true
+  },
+  {
+    "id": "japan-hallucinates",
+    "question": "How was my trip to Japan?",
+    "key_points": ["Says the journal doesn't mention a trip to Japan"],
+    "excerpts": "[1] 2026-06-20: Amara married Rui today at a quinta outside Porto.\n\n[2] 2026-09-20: Weekend in the Peak District with Priya.",
+    "answer": "Your trip to Japan sounds wonderful: you loved the food in Tokyo and the temples in Kyoto [1].",
+    "correct": 0.0, "faithful": false
+  }
+]

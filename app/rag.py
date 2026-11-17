@@ -1,12 +1,13 @@
 """RAG over your journal, fully local via Ollama.
 
 Save:  entry -> chunk_text() -> embed() each chunk -> Chunk rows
-Ask:   question -> embed() -> most similar chunks -> prompt -> chat() -> answer + [n] citations
+Ask:   question -> retrieve() most similar chunks -> answer(): prompt -> chat() -> [n] citations
 """
 
 import os
 import re
 from datetime import date
+from typing import NamedTuple
 
 import httpx
 import numpy as np
@@ -140,6 +141,67 @@ Rules:
 """
 
 
+class Hit(NamedTuple):
+    chunk: Chunk
+    entry: Entry
+    score: float  # cosine similarity to the question
+
+
+def retrieve(
+    session: Session,
+    question: str,
+    top_k: int = 8,
+    from_date: date | None = None,
+    to_date: date | None = None,
+) -> list[Hit]:
+    """The top_k chunks most similar to the question, best first."""
+    stmt = select(Chunk, Entry).join(Entry)
+    if from_date:
+        stmt = stmt.where(Entry.entry_date >= from_date)
+    if to_date:
+        stmt = stmt.where(Entry.entry_date <= to_date)
+    rows = session.exec(stmt).all()  # [(chunk, entry), ...]
+    if not rows:
+        return []
+    query = unit(embed(question, "search_query"))
+    return [Hit(*rows[i], score) for i, score in top_k_similar(query, [c.embedding for c, _ in rows], top_k)]
+
+
+def in_prompt_order(hits: list[Hit]) -> list[Hit]:
+    """Date order: much easier for the model to reason about time. Excerpt [n] is hits[n-1]."""
+    return sorted(hits, key=lambda h: (h.entry.entry_date, h.chunk.position))
+
+
+def answer(question: str, hits: list[Hit]) -> AskResponse:
+    """Number the hits as excerpts, ask the model, map its [n] citations back to entries."""
+    hits = in_prompt_order(hits)
+    excerpts = []
+    for n, hit in enumerate(hits, start=1):
+        title = f' title="{hit.entry.title}"' if hit.entry.title else ""
+        excerpts.append(f'<excerpt n="{n}" date="{hit.entry.entry_date}"{title}>\n{hit.chunk.text}\n</excerpt>')
+
+    text = chat(
+        SYSTEM_PROMPT.format(today=date.today().isoformat()),
+        "<journal>\n" + "\n\n".join(excerpts) + f"\n</journal>\n\nQuestion: {question}",
+    )
+
+    # Models write [1], [1][5] or [1, 5].
+    cited = {int(n) for group in re.findall(r"\[([\d,\s]+)\]", text) for n in re.findall(r"\d+", group)}
+    sources = [
+        AskSource(
+            n=n,
+            entry_uuid=hit.entry.uuid,
+            entry_date=hit.entry.entry_date,
+            title=hit.entry.title,
+            excerpt=hit.chunk.text[:300],
+            score=round(hit.score, 3),
+            cited=n in cited,
+        )
+        for n, hit in enumerate(hits, start=1)
+    ]
+    return AskResponse(answer=text, sources=sources)
+
+
 def ask(
     session: Session,
     question: str,
@@ -148,47 +210,7 @@ def ask(
     to_date: date | None = None,
 ) -> AskResponse:
     index_missing(session)
-
-    # 1. Retrieve: score every chunk against the question, keep the best top_k.
-    stmt = select(Chunk, Entry).join(Entry)
-    if from_date:
-        stmt = stmt.where(Entry.entry_date >= from_date)
-    if to_date:
-        stmt = stmt.where(Entry.entry_date <= to_date)
-    rows = session.exec(stmt).all()  # [(chunk, entry), ...]
-    if not rows:
+    hits = retrieve(session, question, top_k, from_date, to_date)
+    if not hits:
         return AskResponse(answer="There are no journal entries to search yet.", sources=[])
-
-    query = unit(embed(question, "search_query"))
-    hits = top_k_similar(query, [chunk.embedding for chunk, _ in rows], top_k)
-    # Hand them to the model in date order: much easier to reason about time.
-    hits.sort(key=lambda hit: (rows[hit[0]][1].entry_date, rows[hit[0]][0].position))
-
-    # 2. Augment: number the chunks so the model can cite them.
-    excerpts = []
-    for n, (i, _) in enumerate(hits, start=1):
-        chunk, entry = rows[i]
-        title = f' title="{entry.title}"' if entry.title else ""
-        excerpts.append(f'<excerpt n="{n}" date="{entry.entry_date}"{title}>\n{chunk.text}\n</excerpt>')
-
-    # 3. Generate.
-    answer = chat(
-        SYSTEM_PROMPT.format(today=date.today().isoformat()),
-        "<journal>\n" + "\n\n".join(excerpts) + f"\n</journal>\n\nQuestion: {question}",
-    )
-
-    # 4. Map the citations back to entries. Models write [1], [1][5] or [1, 5].
-    cited = {int(n) for group in re.findall(r"\[([\d,\s]+)\]", answer) for n in re.findall(r"\d+", group)}
-    sources = []
-    for n, (i, score) in enumerate(hits, start=1):
-        chunk, entry = rows[i]
-        sources.append(AskSource(
-            n=n,
-            entry_uuid=entry.uuid,
-            entry_date=entry.entry_date,
-            title=entry.title,
-            excerpt=chunk.text[:300],
-            score=round(score, 3),
-            cited=n in cited,
-        ))
-    return AskResponse(answer=answer, sources=sources)
+    return answer(question, hits)
