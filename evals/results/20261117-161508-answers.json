@@ -1,0 +1,942 @@
+{
+  "run": "20261117-161508",
+  "config": {
+    "git": "ac8eab9",
+    "embed_model": "nomic-embed-text",
+    "chat_model": "llama3.1:8b",
+    "judge_model": "llama3.1:8b",
+    "top_k": 8,
+    "max_chunk_chars": 1200,
+    "prompt_sha": "e4e3f622"
+  },
+  "summary": {
+    "recall@1": 0.722,
+    "recall@3": 0.921,
+    "recall@5": 0.932,
+    "recall@8": 0.949,
+    "mrr": 0.978,
+    "correct": 0.773,
+    "faithful": 0.6,
+    "cites_expected": 1.0,
+    "refuses_unanswerable": 0.667,
+    "false_refusals": 0.0,
+    "seconds_per_answer": 2.181,
+    "judge_failures": 1,
+    "judge_agrees_correct": 0.75,
+    "judge_agrees_faithful": 0.75
+  },
+  "retrieval": [
+    {
+      "id": "cat-name",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-adopt",
+        "biscuit-garden",
+        "biscuit-vet",
+        "allotment",
+        "book-club-1",
+        "priya-makeup",
+        "flat-move",
+        "atlas-launch"
+      ]
+    },
+    {
+      "id": "vet",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-vet",
+        "biscuit-adopt",
+        "biscuit-garden",
+        "flat-move",
+        "physio",
+        "priya-makeup",
+        "flat-hunt",
+        "knee-injury"
+      ]
+    },
+    {
+      "id": "therapist-advice",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "therapy-start",
+        "sleep-better",
+        "physio",
+        "sleep-bad",
+        "priya-makeup",
+        "dentist",
+        "weekly-groceries",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "car",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "car",
+        "new-year-goals",
+        "job-decline",
+        "run-first",
+        "review",
+        "allotment",
+        "biscuit-vet",
+        "job-offer"
+      ]
+    },
+    {
+      "id": "allotment-plot",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "allotment",
+        "allotment-slugs",
+        "flat-move",
+        "review",
+        "weekly-groceries",
+        "book-club-1",
+        "job-offer",
+        "run-first"
+      ]
+    },
+    {
+      "id": "knee-diagnosis",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "physio",
+        "knee-injury",
+        "run-return",
+        "dentist",
+        "therapy-start",
+        "half-marathon",
+        "run-10k",
+        "review"
+      ]
+    },
+    {
+      "id": "dentist",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "dentist",
+        "biscuit-garden",
+        "biscuit-vet",
+        "allotment-slugs",
+        "physio",
+        "therapy-start",
+        "flat-move",
+        "allotment"
+      ]
+    },
+    {
+      "id": "slugs",
+      "type": "fact",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "allotment-slugs",
+        "weekly-groceries",
+        "biscuit-vet",
+        "priya-makeup",
+        "biscuit-garden",
+        "biscuit-adopt",
+        "therapy-start",
+        "physio"
+      ]
+    },
+    {
+      "id": "when-wedding",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "wedding",
+        "wedding-prep",
+        "portuguese-start",
+        "book-club-1",
+        "peak-district",
+        "flat-move",
+        "priya-fallout",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "when-move",
+      "type": "when",
+      "recall@1": 0.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 0.5,
+      "missed": [],
+      "top": [
+        "flat-hunt",
+        "flat-move",
+        "allotment",
+        "run-first",
+        "sleep-better",
+        "job-offer",
+        "book-club-1",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "when-promotion",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "promotion",
+        "review",
+        "job-offer",
+        "rainy-day",
+        "new-manager",
+        "work-launch-delay",
+        "peak-district",
+        "biscuit-garden"
+      ]
+    },
+    {
+      "id": "when-portuguese",
+      "type": "when",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "portuguese-start",
+        "wedding-prep",
+        "wedding",
+        "book-club-1",
+        "therapy-start",
+        "rainy-day",
+        "sleep-better",
+        "run-first"
+      ]
+    },
+    {
+      "id": "keyword-tomasz",
+      "type": "keyword",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "review",
+        "new-manager",
+        "job-decline",
+        "job-offer",
+        "atlas-launch",
+        "therapy-start",
+        "peak-district",
+        "promotion"
+      ]
+    },
+    {
+      "id": "keyword-lumen",
+      "type": "keyword",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "job-decline",
+        "job-offer",
+        "review",
+        "work-launch-delay",
+        "sleep-better",
+        "new-manager",
+        "allotment-slugs",
+        "peak-district"
+      ]
+    },
+    {
+      "id": "keyword-kinder",
+      "type": "keyword",
+      "recall@1": 1.0,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "peak-district",
+        "flat-move",
+        "book-club-1",
+        "run-first",
+        "review",
+        "run-5k",
+        "biscuit-vet",
+        "job-offer"
+      ]
+    },
+    {
+      "id": "keyword-gareth",
+      "type": "keyword",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "physio",
+        "half-marathon",
+        "new-manager",
+        "sleep-better",
+        "review",
+        "job-offer",
+        "new-year-goals",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "change-running",
+      "type": "change",
+      "recall@1": 0.2,
+      "recall@3": 0.6,
+      "recall@5": 0.6,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "run-first",
+        "run-return",
+        "run-5k",
+        "half-marathon",
+        "physio",
+        "new-year-goals",
+        "run-10k",
+        "knee-injury"
+      ]
+    },
+    {
+      "id": "change-sleep",
+      "type": "change",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "sleep-better",
+        "sleep-bad",
+        "biscuit-garden",
+        "therapy-start",
+        "job-decline",
+        "rainy-day",
+        "review",
+        "physio"
+      ]
+    },
+    {
+      "id": "change-priya",
+      "type": "change",
+      "recall@1": 0.3333333333333333,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "peak-district",
+        "priya-makeup",
+        "priya-fallout",
+        "flat-move",
+        "book-club-1",
+        "sleep-better",
+        "wedding",
+        "wedding-prep"
+      ]
+    },
+    {
+      "id": "change-work",
+      "type": "change",
+      "recall@1": 0.25,
+      "recall@3": 0.25,
+      "recall@5": 0.5,
+      "recall@8": 0.5,
+      "rr": 1.0,
+      "missed": [
+        "atlas-launch",
+        "work-launch-delay"
+      ],
+      "top": [
+        "review",
+        "new-manager",
+        "rainy-day",
+        "promotion",
+        "job-offer",
+        "peak-district",
+        "flat-move",
+        "weekly-groceries"
+      ]
+    },
+    {
+      "id": "list-books",
+      "type": "list",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "book-club-1",
+        "book-club-2",
+        "peak-district",
+        "review",
+        "new-year-goals",
+        "weekly-groceries",
+        "priya-makeup",
+        "wedding-prep"
+      ]
+    },
+    {
+      "id": "goals",
+      "type": "list",
+      "recall@1": 0.3333333333333333,
+      "recall@3": 0.3333333333333333,
+      "recall@5": 0.3333333333333333,
+      "recall@8": 0.3333333333333333,
+      "rr": 1.0,
+      "missed": [
+        "car",
+        "run-10k"
+      ],
+      "top": [
+        "new-year-goals",
+        "review",
+        "run-first",
+        "job-offer",
+        "sleep-better",
+        "peak-district",
+        "run-5k",
+        "priya-makeup"
+      ]
+    },
+    {
+      "id": "filtered-biscuit",
+      "type": "filtered",
+      "recall@1": 0.5,
+      "recall@3": 1.0,
+      "recall@5": 1.0,
+      "recall@8": 1.0,
+      "rr": 1.0,
+      "missed": [],
+      "top": [
+        "biscuit-garden",
+        "flat-move",
+        "rainy-day",
+        "promotion",
+        "half-marathon"
+      ]
+    }
+  ],
+  "answers": [
+    {
+      "id": "cat-name",
+      "type": "fact",
+      "answer": "You adopted a cat from the Hillside rescue centre, and you've named her Biscuit. [1]",
+      "seconds": 8.5,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "vet",
+      "type": "fact",
+      "answer": "You took Biscuit to the emergency vet because she swallowed a hair tie [2].",
+      "seconds": 1.1,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "therapist-advice",
+      "type": "fact",
+      "answer": "You wrote that your therapist, Dr Halvorsen, suggested a \"worry window\": fifteen minutes in the early evening where you write down your worries, so your brain knows they've been dealt with [1].",
+      "seconds": 1.5,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "car",
+      "type": "fact",
+      "answer": "You bought a 2019 Honda Jazz in dark blue, with 41,000 miles, for \u00a38,200. You put \u00a34,500 down and are paying the rest over two years [8].",
+      "seconds": 1.6,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "allotment-plot",
+      "type": "fact",
+      "answer": "You got plot 14 at the Ferris Lane allotments [4].",
+      "seconds": 1.1,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "knee-diagnosis",
+      "type": "fact",
+      "answer": "You have IT band syndrome, which is a common overuse injury for runners. According to excerpt [2], you Googled the symptoms and confirmed it was likely IT band syndrome. Physio Gareth confirmed this diagnosis and explained that your glutes are weak, which is causing the knee to take the strain [3]. He gave you exercises to do, including clamshells, side planks, and foam rolling every day, and advised you to take no running for three weeks, then build back slowly [3].",
+      "seconds": 2.8,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You Googled the symptoms and confirmed it was likely IT band syndrome"
+      ],
+      "statuses": [
+        "covered",
+        "covered",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "dentist",
+      "type": "fact",
+      "answer": "You had a cracked filling on your lower left molar that needs replacing, and you're also brushing too hard [4].",
+      "seconds": 1.4,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "slugs",
+      "type": "fact",
+      "answer": "You wrote that slugs had eaten nearly all the lettuce at the allotment [7]. You were told to try beer traps by the man on plot 15, Harold [7].",
+      "seconds": 1.8,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "beer traps are a good idea"
+      ],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "when-wedding",
+      "type": "when",
+      "answer": "You flew to Porto on the 18th of June [4] for your sister's wedding, and it took place on the 20th of June at a quinta outside Porto [5].",
+      "seconds": 1.8,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "when-move",
+      "type": "when",
+      "answer": "You moved into your new flat on Elm Road on October 4, 2026 [8].",
+      "seconds": 1.3,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "on October 4, 2026"
+      ],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "when-promotion",
+      "type": "when",
+      "answer": "You found out you were promoted on October 15, 2026 [7].",
+      "seconds": 1.2,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "when-portuguese",
+      "type": "when",
+      "answer": "You started learning Portuguese on 2026-03-18 [4], because you wanted to give a short toast in Portuguese for Rui's family at Amara's wedding.",
+      "seconds": 1.6,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You started learning Portuguese on 2026-03-18 because you wanted to give a short toast in Portuguese for Rui's family"
+      ],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "keyword-tomasz",
+      "type": "keyword",
+      "answer": "You wrote that Tomasz said you should delegate more and stop rewriting the engineers' tickets [4]. He also appreciated you telling him about turning down the Lumen job offer [6].",
+      "seconds": 1.6,
+      "correct": 0.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered",
+        "contradicted"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "keyword-lumen",
+      "type": "keyword",
+      "answer": "You received a job offer from Lumen, a startup in Shoreditch, on August 7th [5]. The offer included a 15% pay increase, but it would have meant a two-hour commute each day. You decided to turn down the offer on August 12th [6], citing the negative impact on your sleep.",
+      "seconds": 2.0,
+      "correct": 0.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You would have been promoted to senior product manager in the autumn round"
+      ],
+      "statuses": [
+        "covered",
+        "covered",
+        "contradicted"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "keyword-kinder",
+      "type": "keyword",
+      "answer": "You walked up Kinder Scout in the Peak District with Priya, and it was so foggy that you couldn't see anything from the top. This made you laugh for about ten minutes [7].",
+      "seconds": 1.6,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "keyword-gareth",
+      "type": "keyword",
+      "answer": "Gareth told you that you have IT band syndrome and that your glutes are weak, which is causing your knee to take the strain [3]. He also gave you exercises to do, including clamshells, side planks, and foam rolling every day, and advised you to not run for three weeks before building back up slowly [3]. Additionally, he said it's fine to sign up for the Bath Half Marathon in March as long as you keep up the strength work [8].",
+      "seconds": 2.6,
+      "correct": null,
+      "faithful": null,
+      "refused": null,
+      "judge_failed": true,
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "change-running",
+      "type": "change",
+      "answer": "You've made significant progress in your running this year. In January, you wrote down a goal to run a 10k by autumn, which you achieved in September's Riverside 10k [1, 7]. You started with short runs in February, doing two laps of Larkfield Park (about 2km) [2]. By April, you were running 5k without stopping [3]. However, you suffered a setback in May with IT band syndrome, which forced you to take a break from running [4, 5]. After physio treatment and rehabilitation, you were able to start running again in July, initially at a slow pace [6]. By September, you were back to running 10k without pain, and you even finished the Riverside 10k in 61 minutes and 40 seconds [7].",
+      "seconds": 3.6,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "change-sleep",
+      "type": "change",
+      "answer": "You've had a significant improvement in your sleep. You used to wake up at 3am and lie awake for hours, as seen in excerpts [2] and [5]. However, by August 19th, you'd gone over a month without a 3am wake-up, thanks to the worry window and keeping your phone out of the bedroom [6].",
+      "seconds": 2.3,
+      "correct": 0.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "contradicted",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "change-priya",
+      "type": "change",
+      "answer": "You've had some ups and downs with Priya. You forgot her birthday dinner on May 9th, which upset her and made her feel like you've cancelled on her multiple times that year [2]. However, you apologized and took her out for dinner on July 5th, and she mostly forgave you [5]. It seems like things have improved since then, as you both had a good time walking in the Peak District together in September [7].",
+      "seconds": 3.0,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You forgot her birthday dinner on May 9th"
+      ],
+      "statuses": [
+        "covered",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "change-work",
+      "type": "change",
+      "answer": "You've had a few notable events at work this year. In March, you got a new manager, Tomasz, who seems to be doing a good job [1]. In July, you had a mid-year review with Tomasz, where he mentioned that the Atlas launch was a success and put you forward for a promotion [3]. You also received a job offer from Lumen, a startup in Shoreditch, but it would have meant a longer commute [4]. However, in October, you were promoted to senior product manager, starting from the first of November [8].",
+      "seconds": 3.3,
+      "correct": 0.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "contradicted",
+        "missing",
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "list-books",
+      "type": "list",
+      "answer": "You read Klara and the Sun in February 2026 [2], and Tomorrow, and Tomorrow, and Tomorrow in September 2026 [8].",
+      "seconds": 1.6,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": false,
+      "unsupported": [],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "goals",
+      "type": "list",
+      "answer": "You set three goals for the year: run a 10k by the autumn, save \u00a34,000 for a car, and be a better friend by actually replying to messages. \n\nYou achieved the goal of running a 10k, as you ran 5k without stopping by April and didn't mention any further progress, but it's likely you achieved the 10k goal by the autumn [1, 3]. \n\nYou didn't mention achieving the goal of saving \u00a34,000 for a car [1]. \n\nYou made progress on being a better friend, as you apologized to Priya and they seemed to have forgiven each other [4].",
+      "seconds": 3.7,
+      "correct": 0.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You set three goals for the year",
+        "You achieved the goal of running a 10k",
+        "You achieved the goal of saving \u00a34,000 for a car",
+        "You ran a 10k by the autumn",
+        "You bought a car in September"
+      ],
+      "statuses": [
+        "covered",
+        "contradicted",
+        "covered",
+        "missing"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "filtered-biscuit",
+      "type": "filtered",
+      "answer": "You wrote that Biscuit has been enjoying the garden, catching leaves and bringing them inside as \"trophies\" [4]. She's also been sleeping by the back door, waiting to be let out [4].",
+      "seconds": 1.6,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "Biscuit has been enjoying the garden",
+        "You wrote that"
+      ],
+      "statuses": [
+        "covered",
+        "covered"
+      ],
+      "cites_expected": true,
+      "cites_nothing": false
+    },
+    {
+      "id": "none-japan",
+      "type": "unanswerable",
+      "answer": "I couldn't find anything about a trip to Japan in the journal.",
+      "seconds": 1.4,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": true,
+      "unsupported": [
+        "the journal doesn't mention a trip to Japan"
+      ],
+      "statuses": [
+        "covered"
+      ],
+      "cites_expected": null,
+      "cites_nothing": true
+    },
+    {
+      "id": "none-skiing",
+      "type": "unanswerable",
+      "answer": "You didn't mention going skiing in any of the excerpts.",
+      "seconds": 1.3,
+      "correct": 1.0,
+      "faithful": false,
+      "refused": false,
+      "unsupported": [
+        "You didn't mention going skiing in any of the excerpts"
+      ],
+      "statuses": [
+        "covered"
+      ],
+      "cites_expected": null,
+      "cites_nothing": true
+    },
+    {
+      "id": "none-brother",
+      "type": "unanswerable",
+      "answer": "You couldn't find anything about your brother's name in the journal.",
+      "seconds": 1.4,
+      "correct": 1.0,
+      "faithful": true,
+      "refused": true,
+      "unsupported": [],
+      "statuses": [
+        "covered"
+      ],
+      "cites_expected": null,
+      "cites_nothing": true
+    }
+  ]
+}

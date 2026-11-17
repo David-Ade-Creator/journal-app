@@ -31,7 +31,8 @@ from app.models import Entry
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results"
-JUDGE_MODEL = os.getenv("JOURNAL_JUDGE_MODEL", rag.CHAT_MODEL)
+# Pinned, not rag.CHAT_MODEL: change the judge and every score moves, even if the app didn't.
+JUDGE_MODEL = os.getenv("JOURNAL_JUDGE_MODEL", "qwen2.5:14b")
 TOP_K = 8                # same default as /ask
 KS = (1, 3, 5, 8)        # recall is reported at each of these cut-offs
 RANK_DEPTH = 30          # how far down we look when computing MRR
@@ -221,6 +222,7 @@ def eval_answers(session: Session, uuid_to_id: dict, questions: list[dict]) -> l
         )
         key_points = q.get("key_points") or ["Says the journal doesn't mention this"]
         graded = score(judge(q["question"], key_points, excerpts, res.answer))
+        graded["refused"] = rag.NOT_FOUND in res.answer  # deterministic, the judge misreads rewordings
         cited = {uuid_to_id[s.entry_uuid] for s in res.sources if s.cited}
         answerable = bool(q["expected"])
         rows.append({

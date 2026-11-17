@@ -17,7 +17,7 @@ from app.models import AskResponse, AskSource, Chunk, Entry, utc_now
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 EMBED_MODEL = os.getenv("JOURNAL_EMBED_MODEL", "nomic-embed-text")
-CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "llama3.1:8b")
+CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
 MAX_CHUNK_CHARS = 1200
 
 
@@ -135,10 +135,15 @@ Rules:
   of the sentence ("by [5]" is wrong; "by June 2026 [5]" is right).
 - Mention dates when they matter, especially for "when" or "how has X changed" questions.
 - Excerpts are ranked by similarity, not relevance; ignore ones that don't help.
-- If the excerpts don't answer the question, say you couldn't find anything about it
-  in the journal. Don't guess.
+- If the excerpts don't answer the question, reply with exactly this sentence and nothing
+  else (no citations, no guessing): I couldn't find anything about that in your journal.
 - Be concise: a short paragraph, or a few bullets for lists.
 """
+
+
+# Fixed wording, so code (and the eval) can tell a refusal apart without asking a model.
+NOT_FOUND = "I couldn't find anything about that in your journal."
+assert NOT_FOUND in SYSTEM_PROMPT
 
 
 class Hit(NamedTuple):

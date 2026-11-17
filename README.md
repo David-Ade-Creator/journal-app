@@ -8,7 +8,7 @@ FastAPI + SQLite (`journal.db`) for storage, Ollama for embeddings and answers.
 ```bash
 brew install ollama && brew services start ollama
 ollama pull nomic-embed-text      # embeddings (274 MB)
-ollama pull llama3.1:8b           # answers (~5 GB)
+ollama pull qwen2.5:14b           # answers + eval judge (~9 GB; llama3.1:8b works on smaller machines)
 
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -75,4 +75,4 @@ answer only from them and cite `[n]`. Citations are mapped back to entries as `s
 | `JOURNAL_DATABASE_URL` | `sqlite:///./journal.db` |
 | `OLLAMA_URL` | `http://localhost:11434` |
 | `JOURNAL_EMBED_MODEL` | `nomic-embed-text` (after changing it, `POST /reindex`) |
-| `JOURNAL_CHAT_MODEL` | `llama3.1:8b` (`qwen2.5:14b` gives better answers if you have the RAM) |
+| `JOURNAL_CHAT_MODEL` | `qwen2.5:14b` (`llama3.1:8b` if RAM is tight: faster, less faithful) |
