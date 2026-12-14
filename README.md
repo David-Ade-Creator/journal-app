@@ -44,7 +44,7 @@ each run is compared with the previous one. Never touches `journal.db`.
 | `service/app/api/<feature>/` | HTTP endpoints, all under `/v1`: `entries`, `ask`, `reindex` |
 | `service/app/config/` | Settings (env vars) and the database engine |
 | `service/app/models/` | Tables (`Entry`, `Chunk`) and request/response shapes |
-| `service/app/models/rag/journal_qa/` | The RAG engine: `llm.py` (Ollama), `store.py` (chunks), `engine.py` (asking), `prompt.py`, `citations.py` |
+| `service/app/models/rag/journal_qa/` | The RAG engine: `llm.py` (Ollama), `store.py` (chunks + search index), `engine.py` (asking), `prompt.py`, `citations.py` |
 | `service/app/service/` | Saving and deleting entries |
 | `service/evals/` | The eval harness and dataset |
 | `service/tests/`, `tests/e2e/` | Unit tests, end-to-end test |
@@ -56,4 +56,5 @@ each run is compared with the previous one. Never touches `journal.db`.
 | `JOURNAL_DATABASE_URL` | `sqlite:///<repo>/journal.db` |
 | `OLLAMA_URL` | `http://localhost:11434` |
 | `JOURNAL_EMBED_MODEL` | `nomic-embed-text` (after changing it, `POST /v1/reindex`) |
+| `JOURNAL_SEARCH` | `vector` (sqlite-vec); `hybrid` adds FTS5 keyword search, fused with RRF; `keyword` is FTS5 only |
 | `JOURNAL_CHAT_MODEL` | `qwen2.5:14b` (`llama3.1:8b` if RAM is tight: faster, less faithful) |

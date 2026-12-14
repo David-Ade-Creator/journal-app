@@ -2,6 +2,7 @@
 
     make eval                        # retrieval only (run from service/)
     make eval-answers                # + generate answers and grade them (several minutes)
+    make eval ARGS="--search hybrid"  # compare search modes
 
 Builds a throwaway in-memory journal from evals/journal.json (a made-up person's
 year), asks every question in evals/questions.json, scores the results, saves them
@@ -272,6 +273,7 @@ def run_config() -> dict:
         "embed_model": config.EMBED_MODEL,
         "chat_model": config.CHAT_MODEL,
         "judge_model": JUDGE_MODEL,
+        "search": config.SEARCH_MODE,
         "top_k": TOP_K,
         "max_chunk_chars": config.MAX_CHUNK_CHARS,
         "prompt_sha": hashlib.sha256(prompt.ANSWER_PROMPT.encode()).hexdigest()[:8],
@@ -304,9 +306,12 @@ def print_report(summary: dict, retrieval: list[dict], before: dict | None) -> N
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", action="store_true", help="also generate and grade answers (slow)")
+    parser.add_argument("--search", choices=["hybrid", "vector", "keyword"], help="override JOURNAL_SEARCH")
     parser.add_argument("--no-save", action="store_true", help="don't write a results file")
     args = parser.parse_args()
     mode = "answers" if args.answers else "retrieval"
+    if args.search:
+        config.SEARCH_MODE = args.search
 
     questions = load("questions.json")
     cfg = run_config()

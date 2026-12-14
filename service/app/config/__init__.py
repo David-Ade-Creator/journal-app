@@ -1,11 +1,17 @@
-"""Settings (env vars) and the database engine. Everything else reads from here."""
+"""Settings (env vars) and the database engine. Everything else reads from here.
+
+Settings are read at call time (config.SEARCH_MODE, not `from config import SEARCH_MODE`),
+so the eval and tests can switch them per run.
+"""
 
 import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import Engine
+import sqlite_vec
+from sqlalchemy import Engine, event
 from sqlmodel import Session, SQLModel, create_engine
+
 
 # The journal lives at the repo root, wherever the service is started from.
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -16,12 +22,23 @@ EMBED_MODEL = os.getenv("JOURNAL_EMBED_MODEL", "nomic-embed-text")
 CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
 
 MAX_CHUNK_CHARS = 1200
+SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword
+CANDIDATES = 30          # shortlist size per search when fusing several rankings
 
 
 # ---------- database ----------
 
 def make_engine(url: str, **kwargs) -> Engine:
-    return create_engine(url, connect_args={"check_same_thread": False}, **kwargs)
+    """A SQLite engine with the sqlite-vec extension loaded on every connection."""
+    engine = create_engine(url, connect_args={"check_same_thread": False}, **kwargs)
+
+    @event.listens_for(engine, "connect")
+    def load_sqlite_vec(dbapi_connection, _record):
+        dbapi_connection.enable_load_extension(True)
+        sqlite_vec.load(dbapi_connection)
+        dbapi_connection.enable_load_extension(False)
+
+    return engine
 
 
 engine = make_engine(DATABASE_URL)
@@ -29,8 +46,12 @@ engine = make_engine(DATABASE_URL)
 
 def init_db(db: Engine = engine) -> None:
     import models  # noqa: F401  (registers every table before create_all)
+    from models.rag.journal_qa import store
 
     SQLModel.metadata.create_all(db)
+    with Session(db) as session:
+        store.rebuild_if_stale(session)
+        session.commit()
 
 
 def get_session() -> Iterator[Session]:

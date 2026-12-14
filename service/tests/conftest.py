@@ -19,7 +19,7 @@ def ai(monkeypatch):
 
 @pytest.fixture
 def engine(ai):
-    """A fresh in-memory database."""
+    """A fresh in-memory database with sqlite-vec loaded and the search index tables."""
     db = make_engine("sqlite://", poolclass=StaticPool)
     init_db(db)
     return db
