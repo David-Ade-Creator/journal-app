@@ -75,23 +75,11 @@
   .feedback button { padding: 3px 9px; font-size: 15px; }
   .feedback button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
   .feedback input { flex: 1; padding: 5px 8px; font-size: 13px; }
-  .entries { display: grid; gap: 2px; }
-  .entry { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .entry:last-child { border-bottom: none; }
-  .entry .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .entry .date { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .entry .title { font-weight: 600; }
-  .entry .body { font-family: Georgia, serif; color: var(--text); margin-top: 2px; white-space: pre-wrap;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .entry.open .body { display: block; }
-  .entry .pending { font-size: 12px; color: var(--danger); }
-  .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
-  .search { margin-bottom: 8px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Journal</h1><span id="count"></span></header>
+  <header><h1>Journal</h1></header>
   <div class="grid">
     <div>
       <section class="card" aria-labelledby="write-h">
@@ -105,18 +93,11 @@
           <textarea id="body" required placeholder="What happened today?"></textarea>
           <div class="actions">
             <button class="primary" id="save" type="submit">Save entry</button>
-            <button type="button" id="cancel-edit" hidden>Cancel edit</button>
             <span class="status" id="save-status" role="status"></span>
           </div>
         </form>
       </section>
 
-      <section class="card" aria-labelledby="entries-h">
-        <h2 id="entries-h">Entries</h2>
-        <input class="search" id="search" type="search" placeholder="Filter by word…" aria-label="Filter entries by word">
-        <div class="entries" id="entries"></div>
-        <div class="actions"><button id="more" hidden>Show more</button></div>
-      </section>
     </div>
 
     <section class="card" aria-labelledby="ask-h">
@@ -150,8 +131,6 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const PAGE = 20;
-let editing = null, offset = 0, searchTimer = null;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -173,74 +152,10 @@ function setStatus(el, text, isError = false) {
   el.textContent = text; el.classList.toggle("error", isError);
 }
 
-// ---------- entries ----------
-async function loadEntries(append = false) {
-  if (!append) offset = 0;
-  const params = new URLSearchParams({ offset, limit: PAGE });
-  const q = $("search").value.trim();
-  if (q) params.set("q", q);
-  const data = await api(`/v1/entries?${params}`);
-  const list = $("entries");
-  if (!append) list.innerHTML = "";
-  if (!data.items.length && !append) {
-    list.innerHTML = `<p class="empty">${q ? "No entries match." : "No entries yet. Write your first one."}</p>`;
-  }
-  for (const e of data.items) list.appendChild(renderEntry(e));
-  offset += data.items.length;
-  $("more").hidden = offset >= data.total;
-  if (!q) $("count").textContent = `${data.total} ${data.total === 1 ? "entry" : "entries"}`;
-}
-
-function renderEntry(e) {
-  const div = document.createElement("div");
-  div.className = "entry"; div.id = `entry-${e.uuid}`;
-  div.innerHTML = `
-    <div class="top">
-      <div>${e.title ? `<span class="title">${esc(e.title)}</span>` : ""}</div>
-      <span class="date">${prettyDate(e.entry_date)}</span>
-    </div>
-    <div class="body">${esc(e.body)}</div>
-    <div class="actions" style="margin-top:4px">
-      <button class="link" data-act="toggle">Expand</button>
-      <button class="link" data-act="edit">Edit</button>
-      <button class="link danger" data-act="delete">Delete</button>
-      ${e.indexed_at ? "" : `<span class="pending" title="Will be indexed on next question">not searchable yet</span>`}
-    </div>`;
-  div.addEventListener("click", async (ev) => {
-    const act = ev.target.dataset.act;
-    if (act === "toggle") {
-      div.classList.toggle("open");
-      ev.target.textContent = div.classList.contains("open") ? "Collapse" : "Expand";
-    } else if (act === "edit") {
-      startEdit(e);
-    } else if (act === "delete") {
-      if (!confirm(`Delete the entry from ${prettyDate(e.entry_date)}? This can't be undone.`)) return;
-      await api(`/v1/entries/${e.uuid}`, { method: "DELETE" });
-      if (editing === e.uuid) resetForm();
-      loadEntries();
-    }
-  });
-  return div;
-}
-
-function startEdit(e) {
-  editing = e.uuid;
-  $("title").value = e.title ?? "";
-  $("entry_date").value = e.entry_date;
-  $("body").value = e.body;
-  $("save").textContent = "Update entry";
-  $("cancel-edit").hidden = false;
-  setStatus($("save-status"), "");
-  $("body").focus();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
+// ---------- write ----------
 function resetForm() {
-  editing = null;
   $("entry-form").reset();
   $("entry_date").value = today();
-  $("save").textContent = "Save entry";
-  $("cancel-edit").hidden = true;
 }
 
 $("entry-form").addEventListener("submit", async (ev) => {
@@ -254,28 +169,19 @@ $("entry-form").addEventListener("submit", async (ev) => {
   $("save").disabled = true;
   setStatus($("save-status"), "Saving…");
   try {
-    const saved = editing
-      ? await api(`/v1/entries/${editing}`, { method: "PATCH", body: JSON.stringify(payload) })
-      : await api("/v1/entries", { method: "POST", body: JSON.stringify(payload) });
+    const saved = await api("/v1/entries", { method: "POST", body: JSON.stringify(payload) });
     resetForm();
     setStatus($("save-status"), saved.indexed_at
       ? "Saved." : "Saved, but not indexed. Is Ollama running? It'll be indexed on your next question.");
-    $("search").value = "";
-    loadEntries();
   } catch (err) {
     setStatus($("save-status"), `Couldn't save. ${err.message}`, true);
   } finally {
     $("save").disabled = false;
   }
 });
-$("cancel-edit").addEventListener("click", () => { resetForm(); setStatus($("save-status"), ""); });
 $("body").addEventListener("keydown", (ev) => {
   if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) $("entry-form").requestSubmit();
 });
-$("search").addEventListener("input", () => {
-  clearTimeout(searchTimer); searchTimer = setTimeout(() => loadEntries(), 250);
-});
-$("more").addEventListener("click", () => loadEntries(true));
 
 // ---------- ask (streamed) ----------
 let lastAnswer = null;  // the finished AskResponse + question, for feedback
@@ -425,10 +331,8 @@ $("answer").addEventListener("click", (ev) => {
   el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
 });
 
+
 resetForm();
-loadEntries().catch((err) => {
-  $("entries").innerHTML = `<p class="empty">Couldn't load entries: ${esc(err.message)}</p>`;
-});
 </script>
 </body>
 </html>
