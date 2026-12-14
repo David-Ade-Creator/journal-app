@@ -26,12 +26,12 @@ EMBED_MODEL = os.getenv("JOURNAL_EMBED_MODEL", "nomic-embed-text")
 CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
 
 MAX_CHUNK_CHARS = 1200
-SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword
+SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword (see DATA-PLANE.md)
 CANDIDATES = 30          # shortlist size per search when fusing several rankings
 RERANK_CANDIDATES = 20   # how many chunks the reranker scores before keeping top_k
 
 # Extra LLM steps around retrieval and answering. Each costs one model call per question.
-# Defaults set by the eval: rerank lifted recall@8 0.949 -> 0.986; rewriting
+# Defaults set by the eval (DATA-PLANE.md): rerank lifted recall@8 0.949 -> 0.986; rewriting
 # added nothing on top of it and made retrieval ~4x slower, so it's off.
 QUERY_REWRITE = flag("JOURNAL_QUERY_REWRITE", False)   # question -> several search queries
 RERANK = flag("JOURNAL_RERANK", True)                   # LLM re-orders the shortlist (~10 s)

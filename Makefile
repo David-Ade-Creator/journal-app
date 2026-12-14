@@ -7,7 +7,7 @@ help:
 	@echo "  make run            Start the app on http://127.0.0.1:8000"
 	@echo "  make test           Unit tests (fake Ollama, ~1 s)"
 	@echo "  make e2e            End-to-end: real server + real Ollama, throwaway DB"
-	@echo "  make eval           Retrieval eval"
+	@echo "  make eval           Retrieval eval (ARGS='--no-rerank' etc. to compare)"
 	@echo "  make eval-answers   Retrieval + answer eval with the judge (several minutes)"
 
 .PHONY: install
