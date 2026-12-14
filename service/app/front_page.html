@@ -69,6 +69,10 @@
   .answer.writing::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .feedback { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .feedback button { padding: 3px 9px; font-size: 15px; }
+  .feedback button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+  .feedback input { flex: 1; padding: 5px 8px; font-size: 13px; }
   .entries { display: grid; gap: 2px; }
   .entry { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .entry:last-child { border-bottom: none; }
@@ -127,6 +131,14 @@
       </form>
       <p class="status" id="ask-status" role="status"></p>
       <div class="answer" id="answer"></div>
+      <div class="feedback" id="feedback" hidden>
+        <span>Was this right?</span>
+        <button type="button" data-rating="1" aria-pressed="false" aria-label="Good answer">👍</button>
+        <button type="button" data-rating="-1" aria-pressed="false" aria-label="Bad answer">👎</button>
+        <input id="fb-comment" placeholder="What was wrong? (optional)" hidden aria-label="What was wrong">
+        <button type="button" id="fb-send" hidden>Send</button>
+        <span id="fb-status" role="status"></span>
+      </div>
       <div class="sources" id="sources"></div>
       <p class="note" id="queries"></p>
     </section>
@@ -263,6 +275,8 @@ $("search").addEventListener("input", () => {
 $("more").addEventListener("click", () => loadEntries(true));
 
 // ---------- ask (streamed) ----------
+let lastAnswer = null;  // the finished AskResponse + question, for feedback
+
 // Escape first, then turn [n] into links to the matching source card.
 function renderAnswer(text, sources) {
   return esc(text).replace(/\[(\d+)\]/g, (m, n) =>
@@ -285,6 +299,8 @@ function finish(res, question) {
   $("answer").innerHTML = renderAnswer(res.answer, res.sources);
   renderSources(res.sources);
   $("queries").textContent = res.queries.length > 1 ? `Searched for: ${res.queries.join(" · ")}` : "";
+  lastAnswer = { ...res, question };
+  resetFeedback(res.sources.length > 0);
 }
 
 // POST /v1/ask/stream sends Server-Sent Events: sources, token…, done (or error).
@@ -320,6 +336,7 @@ $("ask-form").addEventListener("submit", async (ev) => {
   if ($("to_date").value) payload.to_date = $("to_date").value;
   $("ask").disabled = true;
   for (const id of ["answer", "sources", "queries"]) $(id).innerHTML = "";
+  $("feedback").hidden = true;
   setStatus($("ask-status"), "Searching your journal…");
   let text = "", sources = [];
   try {
@@ -347,6 +364,44 @@ $("ask-form").addEventListener("submit", async (ev) => {
     $("ask").disabled = false;
   }
 });
+
+// ---------- feedback ----------
+function resetFeedback(show) {
+  $("feedback").hidden = !show;
+  for (const b of $("feedback").querySelectorAll("[data-rating]")) b.setAttribute("aria-pressed", "false");
+  $("fb-comment").hidden = $("fb-send").hidden = true;
+  $("fb-comment").value = ""; $("fb-status").textContent = "";
+}
+
+async function sendFeedback(rating, comment = null) {
+  const a = lastAnswer;
+  await api("/v1/feedback", { method: "POST", body: JSON.stringify({
+    question: a.question, answer: a.answer, rating, comment,
+    entry_uuids: a.sources.filter((s) => s.cited).map((s) => s.entry_uuid),
+  }) });
+  $("fb-status").textContent = "Thanks, saved.";
+}
+
+$("feedback").addEventListener("click", async (ev) => {
+  const rating = +ev.target.dataset?.rating;
+  if (rating) {
+    for (const b of $("feedback").querySelectorAll("[data-rating]"))
+      b.setAttribute("aria-pressed", String(+b.dataset.rating === rating));
+    if (rating === 1) {
+      $("fb-comment").hidden = $("fb-send").hidden = true;
+      try { await sendFeedback(1); } catch (err) { $("fb-status").textContent = `Couldn't save: ${err.message}`; }
+    } else {  // thumbs down: ask what was wrong first
+      $("fb-comment").hidden = $("fb-send").hidden = false; $("fb-status").textContent = "";
+      $("fb-comment").focus();
+    }
+  } else if (ev.target.id === "fb-send") {
+    try {
+      await sendFeedback(-1, $("fb-comment").value.trim() || null);
+      $("fb-comment").hidden = $("fb-send").hidden = true;
+    } catch (err) { $("fb-status").textContent = `Couldn't save: ${err.message}`; }
+  }
+});
+$("fb-comment").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("fb-send").click(); });
 
 $("answer").addEventListener("click", (ev) => {
   const n = ev.target.dataset?.n; if (!n) return;

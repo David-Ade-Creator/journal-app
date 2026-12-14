@@ -50,3 +50,21 @@ def test_stream_is_503_when_ollama_is_down_before_starting(client, make, ai):
     ai.down = True
     assert client.post("/v1/ask/stream", json={"question": "tennis?"}).status_code == 503
 
+
+# ---------- feedback ----------
+
+def test_feedback_is_saved_and_filtered(client):
+    base = {"question": "How did I sleep?", "answer": "Badly [1].", "entry_uuids": ["abc"]}
+    up = client.post("/v1/feedback", json={**base, "rating": 1})
+    down = client.post("/v1/feedback", json={**base, "rating": -1, "comment": "missed August"})
+    assert up.status_code == down.status_code == 201
+    assert down.json()["comment"] == "missed August" and down.json()["entry_uuids"] == ["abc"]
+
+    assert len(client.get("/v1/feedback").json()) == 2
+    bad = client.get("/v1/feedback", params={"rating": -1}).json()
+    assert [f["comment"] for f in bad] == ["missed August"]
+
+
+def test_feedback_rating_must_be_up_or_down(client):
+    r = client.post("/v1/feedback", json={"question": "q", "answer": "a", "rating": 0})
+    assert r.status_code == 422

@@ -9,3 +9,4 @@ def utc_now() -> datetime:
 
 from models.chunk import Chunk  # noqa: E402,F401
 from models.entry import Entry  # noqa: E402,F401
+from models.feedback import Feedback  # noqa: E402,F401

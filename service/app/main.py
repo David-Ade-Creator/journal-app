@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from api.ask import ask_api_v1
 from api.entry import entry_api_v1
+from api.feedback import feedback_api_v1
 from config import init_db
 from models.rag.journal_qa.llm import AIUnavailable
 
@@ -28,6 +29,7 @@ async def lifespan(app: fastapi.FastAPI):
 app = fastapi.FastAPI(title="Journal", lifespan=lifespan)
 app.include_router(entry_api_v1.router)
 app.include_router(ask_api_v1.router)
+app.include_router(feedback_api_v1.router)
 
 
 @app.exception_handler(AIUnavailable)

@@ -30,6 +30,7 @@ make e2e                          # real server + real Ollama, throwaway DB (~1 
 ```bash
 make eval                         # retrieval: did the right entries come back? (~3 s)
 make eval-answers                 # + answers graded by a judge model (~3 min)
+make -C service feedback-to-eval  # 👎 answers from the page, as draft eval questions
 ```
 
 Runs against a made-up person's year (`service/evals/journal.json`, 37 entries) and 26 questions
@@ -41,11 +42,11 @@ each run is compared with the previous one. Never touches `journal.db`.
 | Path | What's in it |
 |---|---|
 | `service/app/main.py` | The FastAPI app and the web page at `/` |
-| `service/app/api/<feature>/` | HTTP endpoints, all under `/v1`: `entries`, `ask`, `ask/stream`, `reindex` |
+| `service/app/api/<feature>/` | HTTP endpoints, all under `/v1`: `entries`, `ask`, `ask/stream`, `reindex`, `feedback` |
 | `service/app/config/` | Settings (env vars) and the database engine |
-| `service/app/models/` | Tables (`Entry`, `Chunk`) and request/response shapes |
+| `service/app/models/` | Tables (`Entry`, `Chunk`, `Feedback`) and request/response shapes |
 | `service/app/models/rag/journal_qa/` | The RAG engine: `llm.py` (Ollama), `store.py` (chunks + search index), `engine.py` (asking), `prompt.py`, `citations.py` |
-| `service/app/service/` | Saving and deleting entries |
+| `service/app/service/` | Saving and deleting entries, saving feedback |
 | `service/evals/` | The eval harness and dataset |
 | `service/tests/`, `tests/e2e/` | Unit tests, end-to-end test |
 

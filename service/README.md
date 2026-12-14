@@ -1,6 +1,6 @@
 # journal service
 
-FastAPI data plane: entries, embeddings and RAG question answering.
+FastAPI data plane: entries, search index, RAG question answering, feedback.
 
 ## Run and test (from this folder)
 
@@ -9,6 +9,7 @@ make run-local                    # uvicorn with reload, imports from ./app (PYT
 make test                         # unit tests with a fake Ollama (tests/fixtures/fake_ollama.py)
 make eval                         # retrieval eval against real Ollama
 make eval-answers                 # + judged answers (slow)
+make feedback-to-eval             # 👎 answers as draft eval questions
 ```
 
 ## Conventions
