@@ -1,5 +1,7 @@
 """Talking to Ollama: plain HTTP + JSON. Every model call in the app goes through here."""
 
+import json
+
 import httpx
 import numpy as np
 
@@ -42,3 +44,18 @@ def chat(system: str, user: str) -> str:
     })
     return data["message"]["content"].strip()
 
+
+def chat_json(system: str, user: str, schema: dict, max_tokens: int = 1024) -> dict | None:
+    """A reply forced into `schema` (Ollama's structured outputs), for helper steps
+    such as query rewriting. Returns None if the reply
+    still isn't usable JSON, so callers can fall back instead of failing the question.
+    max_tokens stops a small model repeating itself forever under constrained decoding."""
+    data = ollama("/api/chat", {
+        "model": config.CHAT_MODEL, "stream": False, "format": schema,
+        "options": {"temperature": 0, "num_ctx": 16384, "num_predict": max_tokens},
+        "messages": messages(system, user),
+    })
+    try:
+        return json.loads(data["message"]["content"])
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return None

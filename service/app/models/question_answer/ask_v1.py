@@ -25,3 +25,4 @@ class AskSource(SQLModel):
 class AskResponse(SQLModel):
     answer: str
     sources: list[AskSource]
+    queries: list[str] = []  # what was actually searched for (question + rewrites)

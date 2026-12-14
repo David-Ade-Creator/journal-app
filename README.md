@@ -57,4 +57,5 @@ each run is compared with the previous one. Never touches `journal.db`.
 | `OLLAMA_URL` | `http://localhost:11434` |
 | `JOURNAL_EMBED_MODEL` | `nomic-embed-text` (after changing it, `POST /v1/reindex`) |
 | `JOURNAL_SEARCH` | `vector` (sqlite-vec); `hybrid` adds FTS5 keyword search, fused with RRF; `keyword` is FTS5 only |
+| `JOURNAL_QUERY_REWRITE` | `0`; `1` = the model adds up to 3 search queries per question |
 | `JOURNAL_CHAT_MODEL` | `qwen2.5:14b` (`llama3.1:8b` if RAM is tight: faster, less faithful) |

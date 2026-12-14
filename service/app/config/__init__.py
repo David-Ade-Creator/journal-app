@@ -1,7 +1,7 @@
 """Settings (env vars) and the database engine. Everything else reads from here.
 
-Settings are read at call time (config.SEARCH_MODE, not `from config import SEARCH_MODE`),
-so the eval and tests can switch them per run.
+Settings and flags are read at call time (config.QUERY_REWRITE, not
+`from config import QUERY_REWRITE`), so the eval and tests can switch them per run.
 """
 
 import os
@@ -11,6 +11,10 @@ from pathlib import Path
 import sqlite_vec
 from sqlalchemy import Engine, event
 from sqlmodel import Session, SQLModel, create_engine
+
+
+def flag(name: str, default: bool) -> bool:
+    return os.getenv(name, "1" if default else "0").lower() in ("1", "true", "yes", "on")
 
 
 # The journal lives at the repo root, wherever the service is started from.
@@ -24,6 +28,11 @@ CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
 MAX_CHUNK_CHARS = 1200
 SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword
 CANDIDATES = 30          # shortlist size per search when fusing several rankings
+
+# Extra LLM steps around retrieval. Each costs one model call per question.
+# Rewriting is off by default: in the eval it lifted recall@3 0.921 -> 0.932 but left
+# recall@8 unchanged, for an extra model call on every question.
+QUERY_REWRITE = flag("JOURNAL_QUERY_REWRITE", False)   # question -> several search queries
 
 
 # ---------- database ----------

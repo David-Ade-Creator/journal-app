@@ -1,4 +1,7 @@
-"""Every prompt the engine uses, in one place."""
+"""Every prompt and output schema the engine uses, in one place.
+
+Schemas have a "title" so tests (and logs) can tell the helper calls apart.
+"""
 
 # ---------- answering ----------
 
@@ -24,4 +27,24 @@ NOT_FOUND = "I couldn't find anything about that in your journal."
 assert NOT_FOUND in ANSWER_PROMPT
 
 NO_ENTRIES = "There are no journal entries to search yet."
+
+
+# ---------- query rewriting ----------
+
+REWRITE_PROMPT = """\
+You turn a question about someone's personal journal into search queries. Today is {today}.
+
+The journal is searched by meaning, one query at a time, so a broad question like
+"how has work gone?" misses entries that never use the word "work". Write up to 3 short
+queries that would find the entries needed to answer it: name the concrete events,
+people, places, activities or feelings the question is really about. Give different
+angles, not rephrasings of the question. Do not answer the question.
+"""
+
+REWRITE_SCHEMA = {
+    "title": "rewrite",
+    "type": "object",
+    "properties": {"queries": {"type": "array", "items": {"type": "string"}}},
+    "required": ["queries"],
+}
 
