@@ -21,6 +21,7 @@ make run                          # then open http://127.0.0.1:8000  (API docs a
 ## Docs
 
 - [DOMAIN.md](./DOMAIN.md): what it is, layout, commands
-- [DATA_FLOW.md](./DATA_FLOW.md): what happens when you save an entry or ask a question
+- [DATA_FLOW.md](./DATA_FLOW.md): flowcharts of saving an entry and asking a question, through the code
 - [DATA-PLANE.md](./DATA-PLANE.md): APIs, storage, the RAG engine, eval results, settings
+- [docs/features/](./docs/features/README.md): one page per feature
 - [service/README.md](./service/README.md): developing the service

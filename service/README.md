@@ -22,3 +22,5 @@ make feedback-to-eval             # 👎 answers as draft eval questions
 - Feature flags are read at call time (`config.RERANK`), so tests and the eval can switch them.
 - Chunks are only deleted through `store.delete_chunks()`, which keeps the search index in step.
 - A new retrieval or prompt change gets an eval run before it becomes a default.
+- Every new feature gets a page in `../docs/features/` (copy `TEMPLATE.md`) and, if it
+  changes a flow, an update to `../DATA_FLOW.md`.
