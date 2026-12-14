@@ -21,6 +21,7 @@ class FakeOllama:
         self.reply = "You wrote about this [1]."
         self.json_replies: dict[str, dict] = {}
         self.json_calls: list[tuple[str, str]] = []  # (schema title, user message)
+        self.json_models: list[str | None] = []      # model asked for, per chat_json call
 
     def check_up(self):
         if self.down:
@@ -45,7 +46,8 @@ class FakeOllama:
         for i, word in enumerate(words):
             yield word + (" " if i < len(words) - 1 else "")
 
-    def chat_json(self, system, user, schema, max_tokens=1024):
+    def chat_json(self, system, user, schema, max_tokens=1024, model=None):
         self.check_up()
         self.json_calls.append((schema["title"], user))
+        self.json_models.append(model)
         return self.json_replies.get(schema["title"])

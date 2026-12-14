@@ -73,7 +73,8 @@ def rerank(question: str, hits: list[Hit]) -> list[Hit]:
     unusable the search order stands."""
     passages = "\n\n".join(f"[{n}] {h.entry.entry_date}: {h.chunk.text[:600]}" for n, h in enumerate(hits, start=1))
     reply = llm.chat_json(prompt.RERANK_PROMPT, f"Question: {question}\n\n<excerpts>\n{passages}\n</excerpts>",
-                          prompt.rerank_schema(len(hits)), max_tokens=32 + 12 * len(hits))
+                          prompt.rerank_schema(len(hits)), max_tokens=32 + 12 * len(hits),
+                          model=config.RERANK_MODEL)
     reply = reply if isinstance(reply, dict) else {}
     scores = {n: reply[str(n)] for n in range(1, len(hits) + 1)
               if isinstance(reply.get(str(n)), (int, float)) and not isinstance(reply.get(str(n)), bool)}

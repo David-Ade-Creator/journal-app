@@ -70,7 +70,17 @@ Retrieval results that set the defaults (top_k 8, vector search, qwen2.5:14b):
 | + rewrite + rerank | 0.957 | 0.986 | 1.0 | one entry for "goals" | ~23 min |
 | hybrid (vector + FTS5) | 0.898 | 0.944 | 0.891 | worse: keyword noise | ~3 s |
 
-Reranking adds a model call (~10 s) before the answer starts streaming.
+Reranking adds a model call before the answer starts streaming: ~8 s with the 14b model,
+~6 s with the default `qwen2.5:7b` reranker (see "Reranker model" below).
+
+**Reranker model** (retrieval eval, which reranks 30 chunks; the app reranks 20):
+
+| Reranker | recall@3 | recall@8 | MRR | Eval s / question |
+|---|---|---|---|---|
+| qwen2.5:14b | 0.957 | 0.986 | 1.0 | 15.0 |
+| **qwen2.5:7b (default)** | 0.921 | **0.986** | 0.978 | **6.2** |
+| llama3.1:8b | 0.907 | 0.971 | 0.957 | 7.5 |
+| qwen2.5:3b | 0.822 | 0.955 | 0.793 | 3.3 |
 
 Answers with the defaults (rerank + citation check), graded by the judge, vs. before these features:
 
@@ -81,7 +91,7 @@ Answers with the defaults (rerank + citation check), graded by the judge, vs. be
 | cites a right entry | 0.957 | **1.0** |
 | refuses the 3 unanswerable questions | 1.0 | 1.0 |
 | citation checker agrees with the judge | – | 0.923 |
-| time per answer (median) | ~3 s | ~17 s (first words stream after ~8–10 s) |
+| time per answer (median) | ~3 s | ~13 s with the 7b reranker (was ~17 s with 14b); first words after ~7–8 s |
 
 The judge itself matches hand grades on 8/8 for correctness and 6/8 for faithfulness.
 
@@ -95,5 +105,6 @@ The judge itself matches hand grades on 8/8 for correctness and 6/8 for faithful
 | `JOURNAL_CHAT_MODEL` | `qwen2.5:14b` (`llama3.1:8b` if RAM is tight: faster, less faithful) |
 | `JOURNAL_SEARCH` | `vector` (`hybrid` adds FTS5 keyword search; it scored lower on the eval) |
 | `JOURNAL_QUERY_REWRITE` | `0` (no gain over rerank on the eval, ~4x slower) |
-| `JOURNAL_RERANK` | `1` (best recall on the eval; adds ~10 s before the answer starts) |
+| `JOURNAL_RERANK` | `1` (best recall on the eval; adds ~6 s before the answer starts) |
+| `JOURNAL_RERANK_MODEL` | `qwen2.5:7b` (same recall@8 as the 14b chat model, ~30% faster; `3b` misses too much) |
 | `JOURNAL_CITATION_CHECK` | `1` (one extra model call after each answer) |

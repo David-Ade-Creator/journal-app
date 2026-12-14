@@ -91,12 +91,15 @@ def eval_retrieval(session: Session, uuid_to_id: dict, questions: list[dict]) ->
     for q in questions:
         if not q["expected"]:
             continue  # unanswerable: nothing to find
+        t = time.time()
         hits = engine.retrieve(session, q["question"], RANK_DEPTH, **dates(q))
+        seconds = time.time() - t
         hit_ids = [uuid_to_id[h.entry.uuid] for h in hits]
         expected = set(q["expected"])
         rows.append({
             "id": q["id"],
             "type": q["type"],
+            "seconds": round(seconds, 2),
             **{f"recall@{k}": recall_at(hit_ids, expected, k) for k in KS},
             "rr": reciprocal_rank(hit_ids, expected),
             "missed": sorted(expected - set(hit_ids[:TOP_K])),
@@ -247,6 +250,7 @@ def mean(xs) -> float | None:
 def summarise(retrieval: list[dict], answers: list[dict] | None) -> dict:
     s = {f"recall@{k}": mean(r[f"recall@{k}"] for r in retrieval) for k in KS}
     s["mrr"] = mean(r["rr"] for r in retrieval)
+    s["seconds_per_retrieval"] = mean(r.get("seconds") for r in retrieval)
     if answers:
         ok = [a for a in answers if a["type"] != "unanswerable"]
         no = [a for a in answers if a["type"] == "unanswerable"]
@@ -285,6 +289,7 @@ def run_config() -> dict:
         "search": config.SEARCH_MODE,
         "query_rewrite": config.QUERY_REWRITE,
         "rerank": config.RERANK,
+        "rerank_model": config.RERANK_MODEL,
         "citation_check": config.CITATION_CHECK,
         "top_k": TOP_K,
         "max_chunk_chars": config.MAX_CHUNK_CHARS,
@@ -322,12 +327,15 @@ def main() -> None:
     flag = argparse.BooleanOptionalAction
     parser.add_argument("--rewrite", action=flag, help="query rewriting (default: JOURNAL_QUERY_REWRITE)")
     parser.add_argument("--rerank", action=flag, help="LLM reranking (default: JOURNAL_RERANK)")
+    parser.add_argument("--rerank-model", help="model for reranking (default: JOURNAL_RERANK_MODEL or the chat model)")
     parser.add_argument("--check", action=flag, help="citation checking (default: JOURNAL_CITATION_CHECK)")
     parser.add_argument("--no-save", action="store_true", help="don't write a results file")
     args = parser.parse_args()
     mode = "answers" if args.answers else "retrieval"
     if args.search:
         config.SEARCH_MODE = args.search
+    if args.rerank_model:
+        config.RERANK_MODEL = args.rerank_model
     for arg, name in (("rewrite", "QUERY_REWRITE"), ("rerank", "RERANK"), ("check", "CITATION_CHECK")):
         if getattr(args, arg) is not None:
             setattr(config, name, getattr(args, arg))

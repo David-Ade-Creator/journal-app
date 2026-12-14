@@ -18,7 +18,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE = ROOT / "service"
 sys.path.insert(0, str(SERVICE / "app"))
-from config import CHAT_MODEL, EMBED_MODEL, OLLAMA_URL  # noqa: E402
+from config import CHAT_MODEL, EMBED_MODEL, OLLAMA_URL, RERANK_MODEL  # noqa: E402
 
 ENTRIES = [
     ("run1", "2026-03-02", "First run", "Went for my first run in years. Managed 2km before I had to walk. Legs are jelly but I feel proud."),
@@ -63,7 +63,7 @@ def preflight() -> None:
     except httpx.HTTPError:
         sys.exit(f"Ollama isn't reachable at {OLLAMA_URL}. Start it: brew services start ollama")
     have = {m["name"].removesuffix(":latest") for m in tags["models"]}
-    missing = [m for m in (EMBED_MODEL, CHAT_MODEL) if m.removesuffix(":latest") not in have]
+    missing = [m for m in (EMBED_MODEL, CHAT_MODEL, RERANK_MODEL) if m.removesuffix(":latest") not in have]
     if missing:
         sys.exit(f"Missing Ollama models: {missing}. Run: ollama pull <model>")
 
@@ -103,7 +103,7 @@ def main() -> None:
             sys.exit("Server didn't start:\n" + server.stderr.read().decode())
 
         with httpx.Client(base_url=base) as c:
-            print(f"Server on {base}, embed={EMBED_MODEL}, chat={CHAT_MODEL}\n")
+            print(f"Server on {base}, embed={EMBED_MODEL}, chat={CHAT_MODEL}, rerank={RERANK_MODEL}\n")
             print("CRUD + indexing")
             uuid_to_key, key_to_uuid = {}, {}
             for key, day, title, body in ENTRIES:

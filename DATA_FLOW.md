@@ -52,7 +52,7 @@ flowchart TD
     Q[❓ You ask a question] --> RW{Rewrite into<br/>search queries?}
     RW -- off by default --> S
     RW -- on --> RW2[🤖 LLM adds up to 3 queries] --> S
-    S[🔍 Find the 20 closest chunks<br/>sqlite-vec] --> RR[🤖 Rerank: LLM scores each 0–10<br/>keep the best 8]
+    S[🔍 Find the 20 closest chunks<br/>sqlite-vec] --> RR[🤖 Rerank: small LLM scores each 0–10<br/>keep the best 8]
     RR --> PR[📝 Prompt: 8 numbered excerpts<br/>in date order]
     PR --> AN[🤖 LLM writes the answer<br/>streamed word by word, cites 1, 2…]
     AN --> CC[✅ Citation check<br/>LLM quotes, code verifies]
@@ -77,7 +77,7 @@ flowchart TD
         VS --> FU["store.fuse()<br/>reciprocal rank fusion → top 20"]
         KS -.-> FU
         FU --> LD["store.load()<br/>read only those 20 chunks"]
-        LD --> RK["engine.rerank()<br/>[rerank] llm.chat_json() → keep 8"]
+        LD --> RK["engine.rerank()<br/>[rerank] llm.chat_json(), RERANK_MODEL → keep 8"]
     end
 
     RK --> NH{any hits?}

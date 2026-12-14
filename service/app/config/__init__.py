@@ -24,6 +24,9 @@ DATABASE_URL = os.getenv("JOURNAL_DATABASE_URL", f"sqlite:///{REPO_ROOT / 'journ
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 EMBED_MODEL = os.getenv("JOURNAL_EMBED_MODEL", "nomic-embed-text")
 CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
+# The reranker only scores excerpts, so a smaller model does it: same recall@8 as the
+# chat model on the eval, ~30% faster per question (docs/features/reranking.md).
+RERANK_MODEL = os.getenv("JOURNAL_RERANK_MODEL", "qwen2.5:7b")
 
 MAX_CHUNK_CHARS = 1200
 SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword (see DATA-PLANE.md)

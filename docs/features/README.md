@@ -9,7 +9,7 @@ switch it off, and what the eval said.
 |---|---|---|
 | [Search (sqlite-vec)](./search.md) | vector | Closest chunks, found inside SQLite |
 | [Query rewriting](./query-rewriting.md) | off | Model adds more specific search queries |
-| [Reranking](./reranking.md) | on | Model re-orders the shortlist, best 8 kept |
+| [Reranking](./reranking.md) | on (`qwen2.5:7b`) | Model re-orders the shortlist, best 8 kept |
 | [Streaming answers](./streaming.md) | on | Answer appears word by word |
 | [Citation checker](./citation-checker.md) | on | Underlines sentences their source doesn't back up |
 | [Feedback buttons](./feedback.md) | on | 👍 / 👎, bad answers become eval questions |

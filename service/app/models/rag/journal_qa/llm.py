@@ -66,13 +66,14 @@ def chat_stream(system: str, user: str) -> Iterator[str]:
         raise AIUnavailable(f"Ollama /api/chat stream failed: {e}") from e
 
 
-def chat_json(system: str, user: str, schema: dict, max_tokens: int = 1024) -> dict | None:
+def chat_json(system: str, user: str, schema: dict, max_tokens: int = 1024, model: str | None = None) -> dict | None:
     """A reply forced into `schema` (Ollama's structured outputs), for the helper
     steps: query rewriting, reranking, citation checking. Returns None if the reply
     still isn't usable JSON, so callers can fall back instead of failing the question.
-    max_tokens stops a small model repeating itself forever under constrained decoding."""
+    max_tokens stops a small model repeating itself forever under constrained decoding.
+    model defaults to config.CHAT_MODEL."""
     data = ollama("/api/chat", {
-        "model": config.CHAT_MODEL, "stream": False, "format": schema,
+        "model": model or config.CHAT_MODEL, "stream": False, "format": schema,
         "options": {"temperature": 0, "num_ctx": 16384, "num_predict": max_tokens},
         "messages": messages(system, user),
     })

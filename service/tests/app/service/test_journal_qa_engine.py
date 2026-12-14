@@ -71,6 +71,15 @@ def test_rerank_shortlists_more_than_top_k(client, make, engine, ai):
     assert title == "rerank" and "[12]" in user  # the model saw all 12, not just 2
 
 
+def test_rerank_uses_its_own_model(client, make, engine, ai, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_MODEL", "small-reranker")
+    for word in ("alpha", "beta"):
+        make(body=f"tennis {word}")
+    with Session(engine) as s:
+        rag_engine.retrieve(s, "tennis", rerank_hits=True)
+    assert ai.json_calls[-1][0] == "rerank" and ai.json_models[-1] == "small-reranker"
+
+
 def test_rerank_junk_keeps_search_order(client, make, engine, ai):
     for word in ("alpha", "beta"):
         make(body=f"tennis {word}")

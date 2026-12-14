@@ -9,6 +9,7 @@ for storage and search, Ollama for embeddings and answers.
 brew install ollama && brew services start ollama
 ollama pull nomic-embed-text      # embeddings (274 MB)
 ollama pull qwen2.5:14b           # answers + eval judge (~9 GB; llama3.1:8b works on smaller machines)
+ollama pull qwen2.5:7b            # reranking (~4.7 GB)
 make install
 ```
 
