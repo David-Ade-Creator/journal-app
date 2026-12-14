@@ -1,5 +1,6 @@
-"""The engine's extra steps (query rewriting). Each one must improve things when the
-model replies well, and change nothing when it replies with junk (the fake's default)."""
+"""The engine's extra steps: query rewriting and reranking.
+Each one must improve things when the model replies well, and change nothing when
+it replies with junk (the fake's default)."""
 
 from sqlmodel import Session
 
@@ -43,3 +44,35 @@ def test_ask_reports_the_queries_it_searched(client, make, ai, monkeypatch):
     make(body="walk")
     ai.json_replies["rewrite"] = {"queries": ["evening walk"]}
     assert ask(client, "did I walk?")["queries"] == ["did I walk?", "evening walk"]
+
+
+# ---------- reranking ----------
+
+def test_rerank_orders_by_model_scores(client, make, engine, ai):
+    for word in ("alpha", "beta", "gamma"):
+        make(body=f"tennis {word}")
+    with Session(engine) as s:
+        before = [h.chunk.text for h in rag_engine.retrieve(s, "tennis", top_k=3, rerank_hits=False)]
+        # give the last shortlisted chunk the best score; leave the first unscored
+        ai.json_replies["rerank"] = {"3": 9, "2": 4}
+        after = [h.chunk.text for h in rag_engine.retrieve(s, "tennis", top_k=3, rerank_hits=True)]
+    assert after == [before[2], before[1], before[0]]
+
+
+def test_rerank_shortlists_more_than_top_k(client, make, engine, ai):
+    for i in range(12):
+        make(body=f"tennis match {i}")
+    ai.json_replies["rerank"] = {}
+    with Session(engine) as s:
+        rag_engine.retrieve(s, "tennis", top_k=2, rerank_hits=True)
+    title, user = ai.json_calls[-1]
+    assert title == "rerank" and "[12]" in user  # the model saw all 12, not just 2
+
+
+def test_rerank_junk_keeps_search_order(client, make, engine, ai):
+    for word in ("alpha", "beta"):
+        make(body=f"tennis {word}")
+    with Session(engine) as s:
+        plain = [h.chunk.id for h in rag_engine.retrieve(s, "tennis", rerank_hits=False)]
+        ai.json_replies["rerank"] = {"1": "nonsense", "2": True}
+        assert [h.chunk.id for h in rag_engine.retrieve(s, "tennis", rerank_hits=True)] == plain

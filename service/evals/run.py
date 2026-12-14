@@ -3,7 +3,7 @@
     make eval                        # retrieval only (run from service/)
     make eval-answers                # + generate answers and grade them (several minutes)
     make eval ARGS="--search hybrid"  # compare search modes
-    make eval ARGS="--rewrite"        # switch a feature on or off to measure it
+    make eval ARGS="--no-rerank"      # switch a feature on or off to measure it
 
 Builds a throwaway in-memory journal from evals/journal.json (a made-up person's
 year), asks every question in evals/questions.json, scores the results, saves them
@@ -276,6 +276,7 @@ def run_config() -> dict:
         "judge_model": JUDGE_MODEL,
         "search": config.SEARCH_MODE,
         "query_rewrite": config.QUERY_REWRITE,
+        "rerank": config.RERANK,
         "top_k": TOP_K,
         "max_chunk_chars": config.MAX_CHUNK_CHARS,
         "prompt_sha": hashlib.sha256(prompt.ANSWER_PROMPT.encode()).hexdigest()[:8],
@@ -311,12 +312,13 @@ def main() -> None:
     parser.add_argument("--search", choices=["hybrid", "vector", "keyword"], help="override JOURNAL_SEARCH")
     flag = argparse.BooleanOptionalAction
     parser.add_argument("--rewrite", action=flag, help="query rewriting (default: JOURNAL_QUERY_REWRITE)")
+    parser.add_argument("--rerank", action=flag, help="LLM reranking (default: JOURNAL_RERANK)")
     parser.add_argument("--no-save", action="store_true", help="don't write a results file")
     args = parser.parse_args()
     mode = "answers" if args.answers else "retrieval"
     if args.search:
         config.SEARCH_MODE = args.search
-    for arg, name in (("rewrite", "QUERY_REWRITE"),):
+    for arg, name in (("rewrite", "QUERY_REWRITE"), ("rerank", "RERANK")):
         if getattr(args, arg) is not None:
             setattr(config, name, getattr(args, arg))
 

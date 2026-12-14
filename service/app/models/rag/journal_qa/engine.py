@@ -5,14 +5,16 @@
       retrieve()
         search_queries()   [rewrite]   question -> question + up to 3 LLM search queries
         store.*_search()               each query: sqlite-vec (and FTS5 in hybrid mode)
-        store.fuse()                   merge the rankings into one list
+        store.fuse()                   merge the rankings into one shortlist
+        rerank()           [rerank]    LLM scores the shortlist, best first
       answer()
         build_prompt()                 numbered <excerpt>s in date order
         llm.chat()
         make_sources()                 [n] citations -> entries
 
-[rewrite] is switched by a config flag. It falls back to "as if it were off" when the
-model's reply is unusable, so a bad helper reply never fails a question.
+[rewrite] and [rerank] are switched by config flags. Each helper step falls back to
+"as if it were off" when the model's reply is unusable, so a bad helper reply never
+fails a question.
 """
 
 import logging
@@ -64,6 +66,22 @@ def search_queries(question: str, rewrite: bool | None = None) -> list[str]:
     return queries[:4]
 
 
+def rerank(question: str, hits: list[Hit]) -> list[Hit]:
+    """The model scores every shortlisted chunk 0-10 for this question; best first.
+    Ties, and chunks it didn't score, keep their search order. If the reply is
+    unusable the search order stands."""
+    passages = "\n\n".join(f"[{n}] {h.entry.entry_date}: {h.chunk.text[:600]}" for n, h in enumerate(hits, start=1))
+    reply = llm.chat_json(prompt.RERANK_PROMPT, f"Question: {question}\n\n<excerpts>\n{passages}\n</excerpts>",
+                          prompt.rerank_schema(len(hits)), max_tokens=32 + 12 * len(hits))
+    reply = reply if isinstance(reply, dict) else {}
+    scores = {n: reply[str(n)] for n in range(1, len(hits) + 1)
+              if isinstance(reply.get(str(n)), (int, float)) and not isinstance(reply.get(str(n)), bool)}
+    if not scores:
+        return hits
+    order = sorted(range(len(hits)), key=lambda i: (-scores.get(i + 1, -1), i))
+    return [hits[i] for i in order]
+
+
 def retrieve_with_queries(
     session: Session,
     question: str,
@@ -73,17 +91,20 @@ def retrieve_with_queries(
     *,
     mode: str | None = None,
     rewrite: bool | None = None,
+    rerank_hits: bool | None = None,
 ) -> tuple[list[Hit], list[str]]:
     """The top_k chunks for the question, best first, and the queries searched for.
-    mode / rewrite default to the config settings."""
+    mode / rewrite / rerank_hits default to the config flags."""
     mode = mode or config.SEARCH_MODE
     if mode not in MODES:
         raise ValueError(f"unknown search mode {mode!r}")
+    use_rerank = config.RERANK if rerank_hits is None else rerank_hits
 
     queries = search_queries(question, rewrite)
     logger.info("search queries: %s", queries)
+    shortlist = max(top_k, config.RERANK_CANDIDATES) if use_rerank else top_k
     fusing = len(queries) > 1 or mode == "hybrid"
-    n = max(top_k, config.CANDIDATES) if fusing else top_k  # deeper lists when merging several
+    n = max(shortlist, config.CANDIDATES) if fusing else shortlist  # deeper lists when merging several
 
     question_vector = None
     rankings = []
@@ -95,10 +116,12 @@ def retrieve_with_queries(
         if mode != "vector":
             rankings.append(store.keyword_search(session, q, n, from_date, to_date))
 
-    candidates = store.fuse(*rankings)[:top_k]
+    candidates = store.fuse(*rankings)[:shortlist]
     rows = store.load(session, candidates)  # only now touch the chunk table, only for these
     hits = [Hit(*rows[i], similarity(rows[i][0].embedding, question_vector)) for i in candidates]
-    return hits, queries
+    if use_rerank and len(hits) > 1:
+        hits = rerank(question, hits)
+    return hits[:top_k], queries
 
 
 def retrieve(session: Session, question: str, top_k: int = 8, from_date: date | None = None,

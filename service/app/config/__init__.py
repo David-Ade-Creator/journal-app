@@ -1,7 +1,7 @@
 """Settings (env vars) and the database engine. Everything else reads from here.
 
-Settings and flags are read at call time (config.QUERY_REWRITE, not
-`from config import QUERY_REWRITE`), so the eval and tests can switch them per run.
+Settings and flags are read at call time (config.RERANK, not
+`from config import RERANK`), so the eval and tests can switch them per run.
 """
 
 import os
@@ -28,11 +28,13 @@ CHAT_MODEL = os.getenv("JOURNAL_CHAT_MODEL", "qwen2.5:14b")
 MAX_CHUNK_CHARS = 1200
 SEARCH_MODE = os.getenv("JOURNAL_SEARCH", "vector")  # vector | hybrid | keyword
 CANDIDATES = 30          # shortlist size per search when fusing several rankings
+RERANK_CANDIDATES = 20   # how many chunks the reranker scores before keeping top_k
 
 # Extra LLM steps around retrieval. Each costs one model call per question.
-# Rewriting is off by default: in the eval it lifted recall@3 0.921 -> 0.932 but left
-# recall@8 unchanged, for an extra model call on every question.
+# Defaults set by the eval: rerank lifted recall@8 0.949 -> 0.986; rewriting added
+# nothing on top of it and made retrieval ~4x slower, so it's off.
 QUERY_REWRITE = flag("JOURNAL_QUERY_REWRITE", False)   # question -> several search queries
+RERANK = flag("JOURNAL_RERANK", True)                   # LLM re-orders the shortlist (~10 s)
 
 
 # ---------- database ----------

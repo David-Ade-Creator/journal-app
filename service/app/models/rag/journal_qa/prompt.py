@@ -1,7 +1,17 @@
 """Every prompt and output schema the engine uses, in one place.
 
 Schemas have a "title" so tests (and logs) can tell the helper calls apart.
+
+Lists of results use one required key per item ({"1": ..., "2": ...}), built per call,
+not an array: under constrained decoding a model may close an array straight away
+and return nothing, but it can't skip a required key.
 """
+
+
+def numbered_schema(title: str, n: int, value_type: str) -> dict:
+    keys = [str(i) for i in range(1, n + 1)]
+    return {"title": title, "type": "object",
+            "properties": {k: {"type": value_type} for k in keys}, "required": keys}
 
 # ---------- answering ----------
 
@@ -47,4 +57,20 @@ REWRITE_SCHEMA = {
     "properties": {"queries": {"type": "array", "items": {"type": "string"}}},
     "required": ["queries"],
 }
+
+
+# ---------- reranking ----------
+
+RERANK_PROMPT = """\
+You rank journal excerpts by how useful they are for answering a question.
+
+Score every excerpt from 0 (irrelevant) to 10 (directly answers it). An excerpt that
+answers part of the question counts as useful: for "how has X changed?" or "what did I
+do about Y?", each step or event along the way matters. Return a JSON object mapping
+each excerpt's number to its score, e.g. {"1": 7, "2": 0, ...}.
+"""
+
+
+def rerank_schema(n: int) -> dict:
+    return numbered_schema("rerank", n, "integer")
 

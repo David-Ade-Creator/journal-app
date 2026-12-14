@@ -11,7 +11,7 @@ class FakeOllama:
 
     embed: word-count vectors, so texts sharing words come out similar.
     chat: always `self.reply` (default cites excerpt 1).
-    chat_json: `self.json_replies[schema title]`, e.g. json_replies["rewrite"] = {...}.
+    chat_json: `self.json_replies[schema title]`, e.g. json_replies["rerank"] = {...}.
       Missing = None = "the model returned junk", so every helper step falls back.
     """
 
