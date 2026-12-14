@@ -1,6 +1,6 @@
 """End-to-end test: real uvicorn server + real Ollama models + a throwaway DB.
 
-    .venv/bin/python scripts/e2e_test.py
+    make e2e      (or: .venv/bin/python tests/e2e/e2e_test.py)
 
 Never touches your real journal.db. Exits non-zero on any failure.
 """
@@ -15,9 +15,10 @@ from pathlib import Path
 
 import httpx
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-from app.rag import CHAT_MODEL, EMBED_MODEL, OLLAMA_URL  # noqa: E402
+ROOT = Path(__file__).resolve().parents[2]
+SERVICE = ROOT / "service"
+sys.path.insert(0, str(SERVICE / "app"))
+from config import CHAT_MODEL, EMBED_MODEL, OLLAMA_URL  # noqa: E402
 
 ENTRIES = [
     ("run1", "2026-03-02", "First run", "Went for my first run in years. Managed 2km before I had to walk. Legs are jelly but I feel proud."),
@@ -69,7 +70,7 @@ def preflight() -> None:
 
 def ask(c: httpx.Client, question: str, **kw) -> dict:
     t = time.time()
-    r = c.post("/ask", json={"question": question, **kw}, timeout=300)
+    r = c.post("/v1/ask", json={"question": question, **kw}, timeout=300)
     r.raise_for_status()
     res = r.json()
     print(f"\n  Q: {question}  ({time.time() - t:.1f}s)")
@@ -87,8 +88,8 @@ def main() -> None:
     port = free_port()
     env = {**os.environ, "JOURNAL_DATABASE_URL": f"sqlite:///{tmp}/e2e.db"}
     server = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--port", str(port)],
-        cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        [sys.executable, "-m", "uvicorn", "main:app", "--app-dir", "app", "--port", str(port)],
+        cwd=SERVICE, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
     try:
         base = f"http://127.0.0.1:{port}"
@@ -106,11 +107,11 @@ def main() -> None:
             print("CRUD + indexing")
             uuid_to_key, key_to_uuid = {}, {}
             for key, day, title, body in ENTRIES:
-                r = c.post("/entries", json={"entry_date": day, "title": title, "body": body}, timeout=120)
+                r = c.post("/v1/entries", json={"entry_date": day, "title": title, "body": body}, timeout=120)
                 check(r.status_code == 201 and r.json()["indexed_at"] is not None, f"create + embed '{key}'")
                 uuid_to_key[r.json()["uuid"]] = key
                 key_to_uuid[key] = r.json()["uuid"]
-            listed = c.get("/entries", params={"limit": 100}).json()
+            listed = c.get("/v1/entries", params={"limit": 100}).json()
             check(listed["total"] == len(ENTRIES), "list returns every entry")
             check(listed["items"][0]["entry_date"] == "2026-08-11", "list is newest first")
 
@@ -152,17 +153,17 @@ def main() -> None:
             check(bool(dates) and min(dates) >= "2026-07-01", f"only entries after 2026-07-01 used ({sorted(dates)})")
 
             print("\nEditing re-indexes")
-            r = c.patch(f"/entries/{key_to_uuid['garden']}", json={"body": "Spent the afternoon repainting the fence bright blue. Took four hours."}, timeout=120)
+            r = c.patch(f"/v1/entries/{key_to_uuid['garden']}", json={"body": "Spent the afternoon repainting the fence bright blue. Took four hours."}, timeout=120)
             check(r.status_code == 200 and r.json()["indexed_at"] is not None, "patch + re-embed")
             res = ask(c, "What colour did I paint the fence?")
             check("blue" in res["answer"].lower(), "answer uses the edited text")
             check("tomato" not in res["answer"].lower(), "old text is gone from answers")
 
             print("\nDeleting removes it from answers")
-            check(c.delete(f"/entries/{key_to_uuid['mom']}").status_code == 204, "delete")
+            check(c.delete(f"/v1/entries/{key_to_uuid['mom']}").status_code == 204, "delete")
             res = ask(c, "What did I do for my mom's birthday?")
             check(key_to_uuid["mom"] not in {s["entry_uuid"] for s in res["sources"]}, "deleted entry never retrieved")
-            check(c.get(f"/entries/{key_to_uuid['mom']}").status_code == 404, "deleted entry 404s")
+            check(c.get(f"/v1/entries/{key_to_uuid['mom']}").status_code == 404, "deleted entry 404s")
     finally:
         server.terminate()
         server.wait(timeout=10)

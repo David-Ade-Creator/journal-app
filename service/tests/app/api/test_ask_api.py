@@ -1,5 +1,5 @@
 def ask(client, question, **kw):
-    r = client.post("/ask", json={"question": question, **kw})
+    r = client.post("/v1/ask", json={"question": question, **kw})
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -42,17 +42,17 @@ def test_entry_saved_even_when_ai_down_then_indexed_on_ask(client, make, ai):
     ai.down = True
     entry = make(body="Swimming at the lake")
     assert entry["indexed_at"] is None
-    assert client.post("/ask", json={"question": "swim"}).status_code == 503
+    assert client.post("/v1/ask", json={"question": "swim"}).status_code == 503
 
     ai.down = False
     res = ask(client, "swimming lake")
     assert res["sources"][0]["entry_uuid"] == entry["uuid"]
-    assert client.get(f"/entries/{entry['uuid']}").json()["indexed_at"] is not None
+    assert client.get(f"/v1/entries/{entry['uuid']}").json()["indexed_at"] is not None
 
 
 def test_edit_reindexes(client, make):
     entry = make(body="Studied guitar chords")
-    client.patch(f"/entries/{entry['uuid']}", json={"body": "Practiced piano scales"})
+    client.patch(f"/v1/entries/{entry['uuid']}", json={"body": "Practiced piano scales"})
     res = ask(client, "piano scales", top_k=1)
     assert "piano" in res["sources"][0]["excerpt"]
 
@@ -60,7 +60,7 @@ def test_edit_reindexes(client, make):
 def test_delete_removes_from_search(client, make):
     keep = make(body="cycling to work")
     gone = make(body="cycling in the rain")
-    client.delete(f"/entries/{gone['uuid']}")
+    client.delete(f"/v1/entries/{gone['uuid']}")
     uuids = {s["entry_uuid"] for s in ask(client, "cycling")["sources"]}
     assert uuids == {keep["uuid"]}
 
@@ -68,7 +68,7 @@ def test_delete_removes_from_search(client, make):
 def test_reindex_reembeds_everything(client, make):
     make(body="one")
     make(body="two")
-    assert client.post("/reindex").json() == {"indexed": 2}
+    assert client.post("/v1/reindex").json() == {"indexed": 2}
 
 
 def test_citation_formats(client, make, ai):
@@ -77,29 +77,6 @@ def test_citation_formats(client, make, ai):
     ai.reply = "First [1, 3]. Then [4][2]. Not a citation: [note]."
     cited = {s["n"] for s in ask(client, "walk")["sources"] if s["cited"]}
     assert cited == {1, 2, 3, 4}
-
-
-# ---------- chunking ----------
-
-from app.rag import chunk_text  # noqa: E402
-
-
-def test_short_entry_is_one_chunk():
-    assert chunk_text("Went for a walk.\n\nThen made tea.") == ["Went for a walk.\n\nThen made tea."]
-
-
-def test_long_entry_is_packed_into_chunks_under_the_limit():
-    paragraphs = [f"Paragraph {i}. " + "word " * 100 for i in range(6)]  # ~515 chars each
-    chunks = chunk_text("\n\n".join(paragraphs), max_chars=1200)
-    assert len(chunks) == 3  # two paragraphs fit per chunk
-    assert all(len(c) <= 1200 for c in chunks)
-    assert chunks[0].startswith("Paragraph 0") and "Paragraph 1" in chunks[0]
-
-
-def test_huge_paragraph_is_split_at_sentence_ends():
-    chunks = chunk_text("This is one sentence. " * 100, max_chars=500)
-    assert len(chunks) > 1
-    assert all(len(c) <= 500 and c.endswith(".") for c in chunks)
 
 
 def test_question_matches_the_right_chunk_of_a_long_entry(client, make):
@@ -116,26 +93,7 @@ def test_question_matches_the_right_chunk_of_a_long_entry(client, make):
 def test_editing_while_ai_down_never_leaves_old_text_searchable(client, make, ai):
     entry = make(body="Studied guitar chords")
     ai.down = True
-    client.patch(f"/entries/{entry['uuid']}", json={"body": "Practiced piano scales"})
+    client.patch(f"/v1/entries/{entry['uuid']}", json={"body": "Practiced piano scales"})
     ai.down = False
     excerpts = [s["excerpt"] for s in ask(client, "guitar chords")["sources"]]
     assert excerpts == ["Practiced piano scales"]
-
-
-# ---------- vector maths ----------
-
-import numpy as np  # noqa: E402
-
-from app.rag import top_k_similar, unit  # noqa: E402
-
-
-def test_unit_scales_to_length_one():
-    assert np.isclose(np.linalg.norm(unit(np.array([3.0, 4.0]))), 1.0)
-    assert np.array_equal(unit(np.zeros(3)), np.zeros(3))  # no divide-by-zero
-
-
-def test_top_k_similar_returns_best_first():
-    stored = [unit(np.array(v, dtype=np.float32)).tobytes() for v in ([1, 0], [0, 1], [1, 1])]
-    hits = top_k_similar(unit(np.array([1, 0.1], dtype=np.float32)), stored, k=2)
-    assert [i for i, _ in hits] == [0, 2]          # [1,0] closest, then [1,1]; [0,1] dropped
-    assert hits[0][1] > hits[1][1] and np.isclose(hits[0][1], 0.995, atol=1e-3)

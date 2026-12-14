@@ -1,0 +1,3 @@
+[tool.pytest.ini_options]
+pythonpath = ["app", "."]   # imports like `from models.entry import Entry`, as in insights-discovery
+testpaths = ["tests"]

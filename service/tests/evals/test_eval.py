@@ -2,6 +2,7 @@
 retrieval run against the fake Ollama (so it can't silently rot)."""
 
 from evals import run
+from models.rag.journal_qa import citations
 
 
 def test_recall_counts_expected_entries_in_first_k():
@@ -36,13 +37,13 @@ def test_retrieval_eval_runs_end_to_end(ai):
 
 def test_quote_check_accepts_real_quotes_and_rejects_invented_ones():
     excerpts = "[1] 2026-09-03: Bought a car! A 2019 Honda Jazz in dark blue, 41,000 miles, £8,200."
-    assert run.quote_in("A 2019 Honda Jazz in dark blue", excerpts)
-    assert run.quote_in("2019 Honda Jazz, in dark-blue", excerpts)        # small copying slips
-    assert not run.quote_in("", excerpts)
-    assert not run.quote_in("She loves chasing laser pointers", excerpts)
+    assert citations.quote_in("A 2019 Honda Jazz in dark blue", excerpts)
+    assert citations.quote_in("2019 Honda Jazz, in dark-blue", excerpts)        # small copying slips
+    assert not citations.quote_in("", excerpts)
+    assert not citations.quote_in("She loves chasing laser pointers", excerpts)
 
 
 def test_claim_numbers_must_appear_in_excerpts():
     excerpts = "[1] 2026-09-03: A 2019 Honda Jazz, £8,200."
-    assert run.supported({"claim": "It cost £8,200", "quote": "A 2019 Honda Jazz, £8,200"}, excerpts)
-    assert not run.supported({"claim": "It cost £9,500", "quote": "A 2019 Honda Jazz, £8,200"}, excerpts)
+    assert citations.supported("It cost £8,200", "A 2019 Honda Jazz, £8,200", excerpts)
+    assert not citations.supported("It cost £9,500", "A 2019 Honda Jazz, £8,200", excerpts)

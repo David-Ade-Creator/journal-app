@@ -160,7 +160,7 @@ async function loadEntries(append = false) {
   const params = new URLSearchParams({ offset, limit: PAGE });
   const q = $("search").value.trim();
   if (q) params.set("q", q);
-  const data = await api(`/entries?${params}`);
+  const data = await api(`/v1/entries?${params}`);
   const list = $("entries");
   if (!append) list.innerHTML = "";
   if (!data.items.length && !append) {
@@ -196,7 +196,7 @@ function renderEntry(e) {
       startEdit(e);
     } else if (act === "delete") {
       if (!confirm(`Delete the entry from ${prettyDate(e.entry_date)}? This can't be undone.`)) return;
-      await api(`/entries/${e.uuid}`, { method: "DELETE" });
+      await api(`/v1/entries/${e.uuid}`, { method: "DELETE" });
       if (editing === e.uuid) resetForm();
       loadEntries();
     }
@@ -236,8 +236,8 @@ $("entry-form").addEventListener("submit", async (ev) => {
   setStatus($("save-status"), "Saving…");
   try {
     const saved = editing
-      ? await api(`/entries/${editing}`, { method: "PATCH", body: JSON.stringify(payload) })
-      : await api("/entries", { method: "POST", body: JSON.stringify(payload) });
+      ? await api(`/v1/entries/${editing}`, { method: "PATCH", body: JSON.stringify(payload) })
+      : await api("/v1/entries", { method: "POST", body: JSON.stringify(payload) });
     resetForm();
     setStatus($("save-status"), saved.indexed_at
       ? "Saved." : "Saved, but not indexed. Is Ollama running? It'll be indexed on your next question.");
@@ -268,7 +268,7 @@ $("ask-form").addEventListener("submit", async (ev) => {
   $("answer").innerHTML = ""; $("sources").innerHTML = "";
   setStatus($("ask-status"), "Reading your journal…");
   try {
-    const res = await api("/ask", { method: "POST", body: JSON.stringify(payload) });
+    const res = await api("/v1/ask", { method: "POST", body: JSON.stringify(payload) });
     setStatus($("ask-status"), "");
     // Escape first, then turn [n] into links to the matching source card.
     $("answer").innerHTML = esc(res.answer).replace(/\[(\d+)\]/g, (m, n) =>

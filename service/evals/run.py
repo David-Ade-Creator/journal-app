@@ -1,7 +1,7 @@
 """Measure how well the journal finds and answers things.
 
-    python -m evals.run              # retrieval only: fast (~20 s)
-    python -m evals.run --answers    # + generate answers and grade them (several minutes)
+    make eval                        # retrieval only (run from service/)
+    make eval-answers                # + generate answers and grade them (several minutes)
 
 Builds a throwaway in-memory journal from evals/journal.json (a made-up person's
 year), asks every question in evals/questions.json, scores the results, saves them
@@ -23,15 +23,17 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session
 from sqlmodel.pool import StaticPool
 
-from app import rag
-from app.models import Entry
+import config
+from config import init_db, make_engine
+from models.entry import Entry
+from models.rag.journal_qa import citations, engine, llm, prompt, store
 
 HERE = Path(__file__).parent
 RESULTS = HERE / "results"
-# Pinned, not rag.CHAT_MODEL: change the judge and every score moves, even if the app didn't.
+# Pinned, not config.CHAT_MODEL: change the judge and every score moves, even if the app didn't.
 JUDGE_MODEL = os.getenv("JOURNAL_JUDGE_MODEL", "qwen2.5:14b")
 TOP_K = 8                # same default as /ask
 KS = (1, 3, 5, 8)        # recall is reported at each of these cut-offs
@@ -46,15 +48,15 @@ def load(name: str) -> list[dict]:
 
 def build_journal(entries: list[dict]) -> tuple[Session, dict]:
     """In-memory DB with every entry indexed. Returns (session, entry uuid -> journal id)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    SQLModel.metadata.create_all(engine)
+    engine = make_engine("sqlite://", poolclass=StaticPool)
+    init_db(engine)
     session = Session(engine)
     uuid_to_id = {}
     for e in entries:
         entry = Entry(title=e["title"], body=e["body"], entry_date=date.fromisoformat(e["date"]))
         session.add(entry)
         session.commit()
-        rag.index(session, entry)
+        store.index(session, entry)
         uuid_to_id[entry.uuid] = e["id"]
     return session, uuid_to_id
 
@@ -88,7 +90,7 @@ def eval_retrieval(session: Session, uuid_to_id: dict, questions: list[dict]) ->
     for q in questions:
         if not q["expected"]:
             continue  # unanswerable: nothing to find
-        hits = rag.retrieve(session, q["question"], RANK_DEPTH, **dates(q))
+        hits = engine.retrieve(session, q["question"], RANK_DEPTH, **dates(q))
         hit_ids = [uuid_to_id[h.entry.uuid] for h in hits]
         expected = set(q["expected"])
         rows.append({
@@ -147,30 +149,6 @@ JUDGE_SCHEMA = {
 }
 
 
-def words(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9£']+", text.lower().replace("’", "'"))
-
-
-def quote_in(quote: str, excerpts: str) -> bool:
-    """Is the judge's quote really in the excerpts? We check, rather than trusting it.
-    Lenient: 80% of its words must appear in the excerpts, so small copying slips pass
-    but an empty or invented quote doesn't."""
-    q = words(quote)
-    if len(q) < 2:
-        return False
-    have = set(words(excerpts))
-    return sum(w in have for w in q) / len(q) >= 0.8
-
-
-def supported(claim: dict, excerpts: str) -> bool:
-    """A claim counts as supported if its quote is real AND every number in the claim
-    (prices, distances, dates) appears in the excerpts, so a real quote of "£8,200"
-    can't vouch for a claim of "£9,500"."""
-    numbers = set(re.findall(r"\d+(?:[,.]\d+)*", claim["claim"]))
-    have = set(re.findall(r"\d+(?:[,.]\d+)*", excerpts))
-    return quote_in(claim["quote"], excerpts) and numbers <= have
-
-
 def judge(question: str, key_points: list[str], excerpts: str, answer: str) -> dict | None:
     """Itemised verdict from the judge model, or None if it returned unusable JSON."""
     points = "\n".join(f"- {p}" for p in key_points) or "- (none: the journal does not answer this)"
@@ -190,13 +168,13 @@ def judge(question: str, key_points: list[str], excerpts: str, answer: str) -> d
         ],
     }
     try:
-        data = rag.ollama("/api/chat", request)
+        data = llm.ollama("/api/chat", request)
         v = json.loads(data["message"]["content"])
         statuses = [p["status"] for p in v["points"]]
         assert len(statuses) == len(key_points) and set(statuses) <= {"covered", "missing", "contradicted"}
-        unsupported = [c["claim"] for c in v["claims"] if not supported(c, excerpts)]
+        unsupported = [c["claim"] for c in v["claims"] if not citations.supported(c["claim"], c["quote"], excerpts)]
         return {"statuses": statuses, "unsupported": unsupported, "refused": bool(v["refused"])}
-    except (rag.AIUnavailable, json.JSONDecodeError, KeyError, TypeError, AssertionError):
+    except (llm.AIUnavailable, json.JSONDecodeError, KeyError, TypeError, AssertionError):
         return None
 
 
@@ -214,15 +192,15 @@ def eval_answers(session: Session, uuid_to_id: dict, questions: list[dict]) -> l
     rows = []
     for q in questions:
         t = time.time()
-        hits = rag.retrieve(session, q["question"], TOP_K, **dates(q))
-        res = rag.answer(q["question"], hits)
+        hits = engine.retrieve(session, q["question"], TOP_K, **dates(q))
+        res = engine.answer(q["question"], hits)
         seconds = time.time() - t
         excerpts = "\n\n".join(
-            f"[{n}] {h.entry.entry_date}: {h.chunk.text}" for n, h in enumerate(rag.in_prompt_order(hits), start=1)
+            f"[{n}] {h.entry.entry_date}: {h.chunk.text}" for n, h in enumerate(engine.in_prompt_order(hits), start=1)
         )
         key_points = q.get("key_points") or ["Says the journal doesn't mention this"]
         graded = score(judge(q["question"], key_points, excerpts, res.answer))
-        graded["refused"] = rag.NOT_FOUND in res.answer  # deterministic, the judge misreads rewordings
+        graded["refused"] = prompt.NOT_FOUND in res.answer  # deterministic, the judge misreads rewordings
         cited = {uuid_to_id[s.entry_uuid] for s in res.sources if s.cited}
         answerable = bool(q["expected"])
         rows.append({
@@ -288,15 +266,15 @@ def git_version() -> str:
         return "unknown"
 
 
-def config() -> dict:
+def run_config() -> dict:
     return {
         "git": git_version(),
-        "embed_model": rag.EMBED_MODEL,
-        "chat_model": rag.CHAT_MODEL,
+        "embed_model": config.EMBED_MODEL,
+        "chat_model": config.CHAT_MODEL,
         "judge_model": JUDGE_MODEL,
         "top_k": TOP_K,
-        "max_chunk_chars": rag.MAX_CHUNK_CHARS,
-        "prompt_sha": hashlib.sha256(rag.SYSTEM_PROMPT.encode()).hexdigest()[:8],
+        "max_chunk_chars": config.MAX_CHUNK_CHARS,
+        "prompt_sha": hashlib.sha256(prompt.ANSWER_PROMPT.encode()).hexdigest()[:8],
     }
 
 
@@ -331,7 +309,7 @@ def main() -> None:
     mode = "answers" if args.answers else "retrieval"
 
     questions = load("questions.json")
-    cfg = config()
+    cfg = run_config()
     print(f"Indexing {len(load('journal.json'))} entries with {cfg['embed_model']}...")
     try:
         session, uuid_to_id = build_journal(load("journal.json"))
@@ -341,7 +319,7 @@ def main() -> None:
         if args.answers:
             print(f"Answers: {len(questions)} questions, chat={cfg['chat_model']}, judge={cfg['judge_model']}")
             answers = eval_answers(session, uuid_to_id, questions)
-    except rag.AIUnavailable as e:
+    except llm.AIUnavailable as e:
         sys.exit(f"{e}\nIs Ollama running? brew services start ollama")
 
     summary = summarise(retrieval, answers)
