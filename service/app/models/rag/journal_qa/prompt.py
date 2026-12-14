@@ -74,3 +74,18 @@ each excerpt's number to its score, e.g. {"1": 7, "2": 0, ...}.
 def rerank_schema(n: int) -> dict:
     return numbered_schema("rerank", n, "integer")
 
+
+# ---------- citation checking ----------
+
+CHECK_PROMPT = """\
+You check sentences from an answer about someone's journal against the excerpts they cite.
+
+Return a JSON object mapping each sentence's number to a quote: the exact words from
+the cited excerpt(s) that state what the sentence says, copied word for word. Use ""
+if the cited excerpts don't say it (the sentence adds something, gets a detail wrong,
+or cites the wrong excerpt).
+"""
+
+
+def check_schema(n: int) -> dict:
+    return numbered_schema("citation_check", n, "string")

@@ -1,10 +1,12 @@
-"""The engine's extra steps: query rewriting and reranking.
+"""The engine's extra steps: query rewriting, reranking and citation checking.
 Each one must improve things when the model replies well, and change nothing when
 it replies with junk (the fake's default)."""
 
 from sqlmodel import Session
 
 import config
+
+from models.rag.journal_qa import citations
 from models.rag.journal_qa import engine as rag_engine
 
 
@@ -76,3 +78,34 @@ def test_rerank_junk_keeps_search_order(client, make, engine, ai):
         plain = [h.chunk.id for h in rag_engine.retrieve(s, "tennis", rerank_hits=False)]
         ai.json_replies["rerank"] = {"1": "nonsense", "2": True}
         assert [h.chunk.id for h in rag_engine.retrieve(s, "tennis", rerank_hits=True)] == plain
+
+
+# ---------- citation checking ----------
+
+def test_cited_sentences_are_exact_and_rejoin_stray_citations():
+    answer = "You adopted Biscuit [1]. She ate a hair tie. [2]\n- It cost £240 [2]\nNo citation here."
+    assert citations.cited_sentences(answer) == ["You adopted Biscuit [1].", "She ate a hair tie. [2]", "- It cost £240 [2]"]
+
+
+def test_citation_check_flags_wrong_numbers_and_missing_excerpts(client, make, ai):
+    make(body="Biscuit swallowed a hair tie. The vet cost £240.", entry_date="2026-04-06")
+    ai.reply = "Biscuit swallowed a hair tie [1]. The vet cost £500 [1]. You were scared [7]."
+    ai.json_replies["citation_check"] = {
+        "1": "Biscuit swallowed a hair tie",
+        "2": "The vet cost £240",              # real quote, but £500 isn't in it
+        "3": "Biscuit swallowed a hair tie",   # cites an excerpt that doesn't exist
+    }
+    checks = ask(client, "what happened with the vet?")["checks"]
+    assert [(c["sentence"], c["supported"]) for c in checks] == [
+        ("Biscuit swallowed a hair tie [1].", True),
+        ("The vet cost £500 [1].", False),
+        ("You were scared [7].", False),
+    ]
+
+
+def test_citation_check_skips_refusals_and_reports_failures(client, make, ai):
+    make(body="walk")
+    ai.reply = "I couldn't find anything about that in your journal."
+    assert ask(client, "japan?")["checks"] == []
+    ai.reply = "You walked [1]."  # check reply missing -> None, not a crash
+    assert ask(client, "walk?")["checks"] is None

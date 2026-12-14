@@ -2,8 +2,7 @@
 
     make eval                        # retrieval only (run from service/)
     make eval-answers                # + generate answers and grade them (several minutes)
-    make eval ARGS="--search hybrid"  # compare search modes
-    make eval ARGS="--no-rerank"      # switch a feature on or off to measure it
+    python -m evals.run --no-rerank --no-rewrite   # switch features off to measure them
 
 Builds a throwaway in-memory journal from evals/journal.json (a made-up person's
 year), asks every question in evals/questions.json, scores the results, saves them
@@ -214,6 +213,8 @@ def eval_answers(session: Session, uuid_to_id: dict, questions: list[dict]) -> l
             # Deterministic checks, no judge involved:
             "cites_expected": bool(cited & set(q["expected"])) if answerable else None,
             "cites_nothing": not cited,
+            # The app's own citation checker (None = off or its reply was unusable):
+            "checker_flags": None if res.checks is None else sum(not c.supported for c in res.checks),
         })
         print(f"  {q['id']:<20} correct={graded['correct']!s:<6} faithful={graded['faithful']!s:<5} ({seconds:.0f}s)")
     return rows
@@ -256,6 +257,13 @@ def summarise(retrieval: list[dict], answers: list[dict] | None) -> dict:
         s["false_refusals"] = mean(a["refused"] for a in ok)
         s["seconds_per_answer"] = mean(a["seconds"] for a in answers)
         s["judge_failures"] = sum(1 for a in answers if a.get("judge_failed"))
+        checked = [a for a in answers if a["checker_flags"] is not None]
+        if checked:
+            # Share of answers the citation checker flagged, and how often it reaches the
+            # same verdict as the judge ("no flags" == "faithful").
+            s["checker_flagged"] = mean(a["checker_flags"] > 0 for a in checked)
+            s["checker_agrees_judge"] = mean(
+                (a["checker_flags"] == 0) == a["faithful"] for a in checked if a["faithful"] is not None)
     return s
 
 
@@ -277,6 +285,7 @@ def run_config() -> dict:
         "search": config.SEARCH_MODE,
         "query_rewrite": config.QUERY_REWRITE,
         "rerank": config.RERANK,
+        "citation_check": config.CITATION_CHECK,
         "top_k": TOP_K,
         "max_chunk_chars": config.MAX_CHUNK_CHARS,
         "prompt_sha": hashlib.sha256(prompt.ANSWER_PROMPT.encode()).hexdigest()[:8],
@@ -313,12 +322,13 @@ def main() -> None:
     flag = argparse.BooleanOptionalAction
     parser.add_argument("--rewrite", action=flag, help="query rewriting (default: JOURNAL_QUERY_REWRITE)")
     parser.add_argument("--rerank", action=flag, help="LLM reranking (default: JOURNAL_RERANK)")
+    parser.add_argument("--check", action=flag, help="citation checking (default: JOURNAL_CITATION_CHECK)")
     parser.add_argument("--no-save", action="store_true", help="don't write a results file")
     args = parser.parse_args()
     mode = "answers" if args.answers else "retrieval"
     if args.search:
         config.SEARCH_MODE = args.search
-    for arg, name in (("rewrite", "QUERY_REWRITE"), ("rerank", "RERANK")):
+    for arg, name in (("rewrite", "QUERY_REWRITE"), ("rerank", "RERANK"), ("check", "CITATION_CHECK")):
         if getattr(args, arg) is not None:
             setattr(config, name, getattr(args, arg))
 

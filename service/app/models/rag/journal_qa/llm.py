@@ -67,8 +67,8 @@ def chat_stream(system: str, user: str) -> Iterator[str]:
 
 
 def chat_json(system: str, user: str, schema: dict, max_tokens: int = 1024) -> dict | None:
-    """A reply forced into `schema` (Ollama's structured outputs), for helper steps
-    such as query rewriting and reranking. Returns None if the reply
+    """A reply forced into `schema` (Ollama's structured outputs), for the helper
+    steps: query rewriting, reranking, citation checking. Returns None if the reply
     still isn't usable JSON, so callers can fall back instead of failing the question.
     max_tokens stops a small model repeating itself forever under constrained decoding."""
     data = ollama("/api/chat", {

@@ -30,7 +30,7 @@ def test_stream_sends_sources_then_tokens_then_done(client, make, ai):
 def test_stream_with_no_entries(client):
     evs = events(client.post("/v1/ask/stream", json={"question": "anything?"}))
     assert evs == [("done", {"answer": "There are no journal entries to search yet.", "sources": [],
-                             "queries": ["anything?"]})]
+                             "queries": ["anything?"], "checks": None})]
 
 
 def test_stream_reports_model_failure_mid_answer(client, make, monkeypatch):

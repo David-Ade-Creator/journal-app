@@ -68,7 +68,9 @@
   .source .meta { color: var(--muted); font-size: 12px; }
   .answer.writing::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
+  mark.unsupported { background: none; text-decoration: underline wavy var(--danger); text-underline-offset: 3px; color: inherit; }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .note.warn { color: var(--danger); }
   .feedback { display: flex; gap: 6px; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
   .feedback button { padding: 3px 9px; font-size: 15px; }
   .feedback button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
@@ -131,6 +133,7 @@
       </form>
       <p class="status" id="ask-status" role="status"></p>
       <div class="answer" id="answer"></div>
+      <div id="checks"></div>
       <div class="feedback" id="feedback" hidden>
         <span>Was this right?</span>
         <button type="button" data-rating="1" aria-pressed="false" aria-label="Good answer">👍</button>
@@ -277,9 +280,16 @@ $("more").addEventListener("click", () => loadEntries(true));
 // ---------- ask (streamed) ----------
 let lastAnswer = null;  // the finished AskResponse + question, for feedback
 
-// Escape first, then turn [n] into links to the matching source card.
-function renderAnswer(text, sources) {
-  return esc(text).replace(/\[(\d+)\]/g, (m, n) =>
+// Escape first, then turn [n] into links to the matching source card, and underline
+// sentences the citation check couldn't verify against their source.
+function renderAnswer(text, sources, checks = []) {
+  let html = esc(text);
+  for (const c of checks.filter((c) => !c.supported)) {
+    const s = esc(c.sentence);
+    if (html.includes(s)) html = html.replace(s,
+      `<mark class="unsupported" title="Couldn't verify this against the entry it cites">${s}</mark>`);
+  }
+  return html.replace(/\[(\d+)\]/g, (m, n) =>
     sources.some((s) => s.n === +n) ? `<sup class="cite"><a href="#src-${n}" data-n="${n}">${n}</a></sup>` : m);
 }
 
@@ -296,8 +306,12 @@ function renderSources(sources) {
 
 function finish(res, question) {
   $("answer").classList.remove("writing");
-  $("answer").innerHTML = renderAnswer(res.answer, res.sources);
+  $("answer").innerHTML = renderAnswer(res.answer, res.sources, res.checks || []);
   renderSources(res.sources);
+  const bad = (res.checks || []).filter((c) => !c.supported).length;
+  $("checks").innerHTML = res.checks === null ? ""
+    : bad ? `<p class="note warn">⚠ ${bad} underlined ${bad === 1 ? "sentence" : "sentences"} couldn't be verified against the cited entry.</p>`
+    : res.checks.length ? `<p class="note">✓ Every cited sentence matches its source.</p>` : "";
   $("queries").textContent = res.queries.length > 1 ? `Searched for: ${res.queries.join(" · ")}` : "";
   lastAnswer = { ...res, question };
   resetFeedback(res.sources.length > 0);
@@ -335,7 +349,7 @@ $("ask-form").addEventListener("submit", async (ev) => {
   if ($("from_date").value) payload.from_date = $("from_date").value;
   if ($("to_date").value) payload.to_date = $("to_date").value;
   $("ask").disabled = true;
-  for (const id of ["answer", "sources", "queries"]) $(id).innerHTML = "";
+  for (const id of ["answer", "sources", "checks", "queries"]) $(id).innerHTML = "";
   $("feedback").hidden = true;
   setStatus($("ask-status"), "Searching your journal…");
   let text = "", sources = [];

@@ -1,8 +1,11 @@
-"""Finding citations in an answer and checking claims are backed up.
+"""Finding citations in an answer and checking they're backed up.
 
-The eval's judge quotes the words that support each claim; quote_in() / supported()
-check that quote really is in the excerpts and that every number in the claim appears
-there, rather than trusting the judge.
+The model is asked to quote the words that support each cited sentence; the code
+then checks that quote really is in the cited excerpt and that every number in the
+sentence appears there. The model finds, the code verifies: a made-up quote or a
+wrong number fails without having to trust the model's judgement.
+
+The eval's judge uses the same quote_in() / supported() checks.
 """
 
 import re
@@ -36,3 +39,18 @@ def supported(claim: str, quote: str, source: str) -> bool:
     numbers = set(NUMBER.findall(CITATION.sub("", claim)))
     return quote_in(quote, source) and numbers <= set(NUMBER.findall(source))
 
+
+def cited_sentences(answer: str) -> list[str]:
+    """The sentences (or bullet lines) of an answer that carry a citation, exactly as
+    they appear in it, so the UI can find and mark them. A citation the model put after
+    the full stop ("...10k. [5]") is joined back onto its sentence."""
+    pieces: list[str] = []
+    for piece in re.split(r"(?<=[.!?])\s+|\n+", answer):
+        piece = piece.strip()
+        if not piece:
+            continue
+        if pieces and not CITATION.sub("", piece).strip(" .,;"):
+            pieces[-1] += " " + piece  # just "[5]." on its own: belongs to the sentence before
+        else:
+            pieces.append(piece)
+    return [p for p in pieces if cited_numbers(p)]

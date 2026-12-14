@@ -10,11 +10,11 @@
     answer() / stream_answer()
       build_prompt()                   numbered <excerpt>s in date order
       llm.chat() / llm.chat_stream()
-      finish()                         [n] citations -> sources
+      finish()                         [n] -> sources, check_citations()  [citation check]
 
-[rewrite] and [rerank] are switched by config flags. Each helper step falls back to
-"as if it were off" when the model's reply is unusable, so a bad helper reply never
-fails a question.
+[rewrite], [rerank] and [citation check] are switched by config flags. Each helper
+step falls back to "as if it were off" when the model's reply is unusable, so a bad
+helper reply never fails a question.
 """
 
 import logging
@@ -28,7 +28,7 @@ from sqlmodel import Session
 import config
 from models.chunk import Chunk
 from models.entry import Entry
-from models.question_answer.ask_v1 import AskResponse, AskSource
+from models.question_answer.ask_v1 import AskResponse, AskSource, CitationCheck
 from models.rag.journal_qa import citations, llm, prompt, store
 
 logger = logging.getLogger("journal")
@@ -163,22 +163,54 @@ def make_sources(hits: list[Hit], cited: set[int]) -> list[AskSource]:
     ]
 
 
-def finish(answer_text: str, hits: list[Hit]) -> AskResponse:
-    """The model's text -> the full response, with the excerpts it cited marked.
-    `hits` in excerpt order."""
-    return AskResponse(answer=answer_text, sources=make_sources(hits, citations.cited_numbers(answer_text)))
+def check_citations(answer_text: str, hits: list[Hit]) -> list[CitationCheck] | None:
+    """For each cited sentence: the model quotes the cited excerpt's supporting words,
+    the code verifies the quote and the numbers (citations.supported). A citation
+    to an excerpt that doesn't exist fails on its own. None = the model's reply was unusable."""
+    sentences = citations.cited_sentences(answer_text)
+    if not sentences:
+        return []
+    excerpts = "\n\n".join(f"[{n}] {h.entry.entry_date}: {h.chunk.text}" for n, h in enumerate(hits, start=1))
+    numbered = "\n".join(f"{i}. {s}" for i, s in enumerate(sentences, start=1))
+    reply = llm.chat_json(prompt.CHECK_PROMPT, f"<excerpts>\n{excerpts}\n</excerpts>\n\n<sentences>\n{numbered}\n</sentences>",
+                          prompt.check_schema(len(sentences)), max_tokens=64 + 80 * len(sentences))
+    if not isinstance(reply, dict):
+        return None
+    quotes = {int(k): v for k, v in reply.items() if k.isdigit() and isinstance(v, str)}
+
+    checks = []
+    for i, sentence in enumerate(sentences, start=1):
+        cited = sorted(citations.cited_numbers(sentence))
+        real = [n for n in cited if 1 <= n <= len(hits)]
+        source = "\n".join(f"{hits[n - 1].entry.entry_date} {hits[n - 1].entry.title or ''}\n{hits[n - 1].chunk.text}"
+                           for n in real)
+        quote = quotes.get(i, "")
+        ok = len(real) == len(cited) and citations.supported(sentence, quote, source)
+        checks.append(CitationCheck(sentence=sentence, cited=cited, supported=ok, quote=quote))
+    return checks
 
 
-def answer(question: str, hits: list[Hit]) -> AskResponse:
+def finish(answer_text: str, hits: list[Hit], check: bool | None = None) -> AskResponse:
+    """The model's text -> the full response: which excerpts it cited, and (with the
+    citation check on) whether each cited sentence holds up. `hits` in excerpt order."""
+    use_check = config.CITATION_CHECK if check is None else check
+    checks = None
+    if use_check:
+        checks = [] if prompt.NOT_FOUND in answer_text else check_citations(answer_text, hits)
+    return AskResponse(answer=answer_text, sources=make_sources(hits, citations.cited_numbers(answer_text)),
+                       checks=checks)
+
+
+def answer(question: str, hits: list[Hit], check: bool | None = None) -> AskResponse:
     system, user, hits = build_prompt(question, hits)
-    return finish(llm.chat(system, user), hits)
+    return finish(llm.chat(system, user), hits, check)
 
 
 def stream_answer(question: str, hits: list[Hit], queries: list[str]) -> Iterator[tuple[str, object]]:
     """Events for the streaming endpoint, in order:
     ("sources", [...]) the excerpts the model is reading, before it writes anything
     ("token", "...")   each piece of the answer as it's written
-    ("done", AskResponse) the final answer with citations marked"""
+    ("done", AskResponse) the final answer with citations marked and checks run"""
     system, user, hits = build_prompt(question, hits)
     yield "sources", make_sources(hits, set())
     parts = []

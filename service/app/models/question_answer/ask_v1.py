@@ -22,7 +22,17 @@ class AskSource(SQLModel):
     cited: bool
 
 
+class CitationCheck(SQLModel):
+    """One cited sentence of the answer, checked against the excerpts it cites."""
+
+    sentence: str
+    cited: list[int]
+    supported: bool
+    quote: str  # the words from the excerpt that back it up ("" if none)
+
+
 class AskResponse(SQLModel):
     answer: str
     sources: list[AskSource]
     queries: list[str] = []  # what was actually searched for (question + rewrites)
+    checks: Optional[list[CitationCheck]] = None  # None = citation check off or failed
