@@ -1,16 +1,16 @@
 """The question side of the journal RAG: question in, cited answer out.
 
-    ask()
+    ask() / prepare()
       store.index_missing()            embed entries saved while Ollama was down
       retrieve()
         search_queries()   [rewrite]   question -> question + up to 3 LLM search queries
         store.*_search()               each query: sqlite-vec (and FTS5 in hybrid mode)
         store.fuse()                   merge the rankings into one shortlist
         rerank()           [rerank]    LLM scores the shortlist, best first
-      answer()
-        build_prompt()                 numbered <excerpt>s in date order
-        llm.chat()
-        make_sources()                 [n] citations -> entries
+    answer() / stream_answer()
+      build_prompt()                   numbered <excerpt>s in date order
+      llm.chat() / llm.chat_stream()
+      finish()                         [n] citations -> sources
 
 [rewrite] and [rerank] are switched by config flags. Each helper step falls back to
 "as if it were off" when the model's reply is unusable, so a bad helper reply never
@@ -18,6 +18,7 @@ fails a question.
 """
 
 import logging
+from collections.abc import Iterator
 from datetime import date
 from typing import NamedTuple
 
@@ -129,6 +130,13 @@ def retrieve(session: Session, question: str, top_k: int = 8, from_date: date | 
     return retrieve_with_queries(session, question, top_k, from_date, to_date, **options)[0]
 
 
+def prepare(session: Session, question: str, top_k: int = 8, from_date: date | None = None,
+            to_date: date | None = None) -> tuple[list[Hit], list[str]]:
+    """Everything that needs the database, done before answering (or streaming) starts."""
+    store.index_missing(session)
+    return retrieve_with_queries(session, question, top_k, from_date, to_date)
+
+
 # ---------- answering ----------
 
 def in_prompt_order(hits: list[Hit]) -> list[Hit]:
@@ -155,16 +163,36 @@ def make_sources(hits: list[Hit], cited: set[int]) -> list[AskSource]:
     ]
 
 
+def finish(answer_text: str, hits: list[Hit]) -> AskResponse:
+    """The model's text -> the full response, with the excerpts it cited marked.
+    `hits` in excerpt order."""
+    return AskResponse(answer=answer_text, sources=make_sources(hits, citations.cited_numbers(answer_text)))
+
+
 def answer(question: str, hits: list[Hit]) -> AskResponse:
     system, user, hits = build_prompt(question, hits)
-    text = llm.chat(system, user)
-    return AskResponse(answer=text, sources=make_sources(hits, citations.cited_numbers(text)))
+    return finish(llm.chat(system, user), hits)
+
+
+def stream_answer(question: str, hits: list[Hit], queries: list[str]) -> Iterator[tuple[str, object]]:
+    """Events for the streaming endpoint, in order:
+    ("sources", [...]) the excerpts the model is reading, before it writes anything
+    ("token", "...")   each piece of the answer as it's written
+    ("done", AskResponse) the final answer with citations marked"""
+    system, user, hits = build_prompt(question, hits)
+    yield "sources", make_sources(hits, set())
+    parts = []
+    for piece in llm.chat_stream(system, user):
+        parts.append(piece)
+        yield "token", piece
+    result = finish("".join(parts).strip(), hits)
+    result.queries = queries
+    yield "done", result
 
 
 def ask(session: Session, question: str, top_k: int = 8, from_date: date | None = None,
         to_date: date | None = None) -> AskResponse:
-    store.index_missing(session)
-    hits, queries = retrieve_with_queries(session, question, top_k, from_date, to_date)
+    hits, queries = prepare(session, question, top_k, from_date, to_date)
     if not hits:
         return AskResponse(answer=prompt.NO_ENTRIES, sources=[], queries=queries)
     result = answer(question, hits)

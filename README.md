@@ -41,7 +41,7 @@ each run is compared with the previous one. Never touches `journal.db`.
 | Path | What's in it |
 |---|---|
 | `service/app/main.py` | The FastAPI app and the web page at `/` |
-| `service/app/api/<feature>/` | HTTP endpoints, all under `/v1`: `entries`, `ask`, `reindex` |
+| `service/app/api/<feature>/` | HTTP endpoints, all under `/v1`: `entries`, `ask`, `ask/stream`, `reindex` |
 | `service/app/config/` | Settings (env vars) and the database engine |
 | `service/app/models/` | Tables (`Entry`, `Chunk`) and request/response shapes |
 | `service/app/models/rag/journal_qa/` | The RAG engine: `llm.py` (Ollama), `store.py` (chunks + search index), `engine.py` (asking), `prompt.py`, `citations.py` |

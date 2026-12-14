@@ -7,10 +7,10 @@ from models.rag.journal_qa import llm
 
 
 class FakeOllama:
-    """Stands in for llm.embed / chat / chat_json.
+    """Stands in for llm.embed / chat / chat_stream / chat_json.
 
     embed: word-count vectors, so texts sharing words come out similar.
-    chat: always `self.reply` (default cites excerpt 1).
+    chat / chat_stream: always `self.reply` (default cites excerpt 1).
     chat_json: `self.json_replies[schema title]`, e.g. json_replies["rerank"] = {...}.
       Missing = None = "the model returned junk", so every helper step falls back.
     """
@@ -37,6 +37,13 @@ class FakeOllama:
         self.check_up()
         self.last_user_prompt = user
         return self.reply
+
+    def chat_stream(self, system, user):
+        self.check_up()
+        self.last_user_prompt = user
+        words = self.reply.split(" ")
+        for i, word in enumerate(words):
+            yield word + (" " if i < len(words) - 1 else "")
 
     def chat_json(self, system, user, schema, max_tokens=1024):
         self.check_up()

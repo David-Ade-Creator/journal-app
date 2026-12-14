@@ -66,6 +66,8 @@
   .source.flash { animation: flash 1.2s; }
   @keyframes flash { from { background: var(--accent-soft); } }
   .source .meta { color: var(--muted); font-size: 12px; }
+  .answer.writing::after { content: "▍"; color: var(--accent); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .entries { display: grid; gap: 2px; }
   .entry { padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -260,32 +262,84 @@ $("search").addEventListener("input", () => {
 });
 $("more").addEventListener("click", () => loadEntries(true));
 
-// ---------- ask ----------
+// ---------- ask (streamed) ----------
+// Escape first, then turn [n] into links to the matching source card.
+function renderAnswer(text, sources) {
+  return esc(text).replace(/\[(\d+)\]/g, (m, n) =>
+    sources.some((s) => s.n === +n) ? `<sup class="cite"><a href="#src-${n}" data-n="${n}">${n}</a></sup>` : m);
+}
+
+function renderSources(sources) {
+  const cited = sources.filter((s) => s.cited);
+  $("sources").innerHTML = cited.length
+    ? `<h2 style="margin:8px 0 0">From these entries</h2>` + cited.map((s) => `
+        <div class="source" id="src-${s.n}">
+          <div class="meta">[${s.n}] ${prettyDate(s.entry_date)}${s.title ? " · " + esc(s.title) : ""}</div>
+          ${esc(s.excerpt)}${s.excerpt.length >= 300 ? "…" : ""}
+        </div>`).join("")
+    : "";
+}
+
+function finish(res, question) {
+  $("answer").classList.remove("writing");
+  $("answer").innerHTML = renderAnswer(res.answer, res.sources);
+  renderSources(res.sources);
+  $("queries").textContent = res.queries.length > 1 ? `Searched for: ${res.queries.join(" · ")}` : "";
+}
+
+// POST /v1/ask/stream sends Server-Sent Events: sources, token…, done (or error).
+async function askStream(payload, onEvent) {
+  const res = await fetch("/v1/ask/stream", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).detail; } catch {}
+    throw new Error(`${res.status}: ${msg}`);
+  }
+  const reader = res.body.getReader(), decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut); buffer = buffer.slice(cut + 2);
+      const event = block.match(/^event: (.*)$/m)?.[1], data = block.match(/^data: (.*)$/m)?.[1];
+      if (event && data) onEvent(event, JSON.parse(data));
+    }
+  }
+}
+
 $("ask-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const payload = { question: $("question").value.trim() };
+  const question = $("question").value.trim();
+  const payload = { question };
   if ($("from_date").value) payload.from_date = $("from_date").value;
   if ($("to_date").value) payload.to_date = $("to_date").value;
   $("ask").disabled = true;
   for (const id of ["answer", "sources", "queries"]) $(id).innerHTML = "";
-  setStatus($("ask-status"), "Reading your journal…");
+  setStatus($("ask-status"), "Searching your journal…");
+  let text = "", sources = [];
   try {
-    const res = await api("/v1/ask", { method: "POST", body: JSON.stringify(payload) });
-    setStatus($("ask-status"), "");
-    // Escape first, then turn [n] into links to the matching source card.
-    $("answer").innerHTML = esc(res.answer).replace(/\[(\d+)\]/g, (m, n) =>
-      res.sources.some((s) => s.n === +n)
-        ? `<sup class="cite"><a href="#src-${n}" data-n="${n}">${n}</a></sup>` : m);
-    const cited = res.sources.filter((s) => s.cited);
-    $("sources").innerHTML = cited.length
-      ? `<h2 style="margin:8px 0 0">From these entries</h2>` + cited.map((s) => `
-          <div class="source" id="src-${s.n}">
-            <div class="meta">[${s.n}] ${prettyDate(s.entry_date)}${s.title ? " · " + esc(s.title) : ""}</div>
-            ${esc(s.excerpt)}${s.excerpt.length >= 300 ? "…" : ""}
-          </div>`).join("")
-      : "";
-    $("queries").textContent = res.queries.length > 1 ? `Searched for: ${res.queries.join(" · ")}` : "";
+    await askStream(payload, (event, data) => {
+      if (event === "sources") {
+        sources = data;
+        setStatus($("ask-status"), "");
+        $("answer").classList.add("writing");
+      } else if (event === "token") {
+        text += data.text;
+        $("answer").innerHTML = renderAnswer(text, sources);
+      } else if (event === "done") {
+        setStatus($("ask-status"), "");
+        finish(data, question);
+      } else if (event === "error") {
+        throw new Error(`503: ${data.detail}`);
+      }
+    });
   } catch (err) {
+    $("answer").classList.remove("writing");
     setStatus($("ask-status"), err.message.startsWith("503")
       ? "The local model isn't responding. Check Ollama is running (brew services start ollama)."
       : `Something went wrong. ${err.message}`, true);
@@ -293,6 +347,7 @@ $("ask-form").addEventListener("submit", async (ev) => {
     $("ask").disabled = false;
   }
 });
+
 $("answer").addEventListener("click", (ev) => {
   const n = ev.target.dataset?.n; if (!n) return;
   ev.preventDefault();

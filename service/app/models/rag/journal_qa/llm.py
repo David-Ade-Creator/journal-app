@@ -1,6 +1,7 @@
 """Talking to Ollama: plain HTTP + JSON. Every model call in the app goes through here."""
 
 import json
+from collections.abc import Iterator
 
 import httpx
 import numpy as np
@@ -43,6 +44,26 @@ def chat(system: str, user: str) -> str:
         "messages": messages(system, user),
     })
     return data["message"]["content"].strip()
+
+
+def chat_stream(system: str, user: str) -> Iterator[str]:
+    """Like chat(), but yields the answer piece by piece as the model writes it.
+    Ollama streams one JSON object per line."""
+    payload = {"model": config.CHAT_MODEL, "stream": True, "options": ANSWER_OPTIONS,
+               "messages": messages(system, user)}
+    try:
+        with httpx.stream("POST", config.OLLAMA_URL + "/api/chat", json=payload, timeout=300) as r:
+            r.raise_for_status()
+            for line in r.iter_lines():
+                if not line:
+                    continue
+                msg = json.loads(line)
+                if piece := msg.get("message", {}).get("content"):
+                    yield piece
+                if msg.get("done"):
+                    return
+    except httpx.HTTPError as e:
+        raise AIUnavailable(f"Ollama /api/chat stream failed: {e}") from e
 
 
 def chat_json(system: str, user: str, schema: dict, max_tokens: int = 1024) -> dict | None:

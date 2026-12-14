@@ -12,7 +12,7 @@ from tests.fixtures.fake_ollama import FakeOllama
 @pytest.fixture
 def ai(monkeypatch):
     fake = FakeOllama()
-    for name in ("embed", "chat", "chat_json"):
+    for name in ("embed", "chat", "chat_stream", "chat_json"):
         monkeypatch.setattr(llm, name, getattr(fake, name))
     return fake
 
